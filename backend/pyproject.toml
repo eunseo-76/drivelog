@@ -2,7 +2,6 @@
 name = "backend"
 version = "0.1.0"
 description = "두발 운행 기록 앱 서버"
-readme = "README.md"
 authors = [
     { name = "eunseo76", email = "eunseolee19@gmail.com" }
 ]
@@ -14,10 +13,6 @@ dependencies = [
     "djangorestframework>=3.18.3",
     "psycopg[binary]>=3.3.6",
 ]
-
-[project.scripts]
-
-[build-system]
 
 [dependency-groups]
 dev = [
