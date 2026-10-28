@@ -1,0 +1,28 @@
+[project]
+name = "backend"
+version = "0.1.0"
+description = "두발 운행 기록 앱 서버"
+readme = "README.md"
+authors = [
+    { name = "eunseo76", email = "eunseolee19@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "django~=6.1",
+    "django-environ>=0.14.0",
+    "django-simple-history>=3.13.0",
+    "djangorestframework>=3.18.3",
+    "psycopg[binary]>=3.3.6",
+]
+
+[project.scripts]
+
+[build-system]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.3",
+]
+
+[tool.uv]
+package = false
