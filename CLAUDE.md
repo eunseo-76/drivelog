@@ -22,19 +22,19 @@ Flutter + Django + 문서를 한 저장소에 둠.
 - 모델은 단수(`Cargo`), DB 테이블 이름은 복수 소문자(`cargos`)로 Meta의 `db_table` 옵션에서 직접 정함
 - 테이블 이름에 `tbl_`, `tb_`, `_table` 같은 말을 붙이지 않음
 - 영어 이름은 용어집을 따르기. 근무 shift, 회차 run, 정차 stop, 물건 cargo, 인수·인계 cargo_event 등
-- 앱(폴더)은 기능별로 나누기: `accounts`(사용자·권한), `masters`(기준 정보), `runs`(운행 기록), `audit`(이력) 등
+- 앱(폴더)은 기능별로 나누기: `accounts`(사용자·권한), `masters`(마스터 데이터), `runs`(운행 기록), `audit`(이력) 등
 
 ### 모든 모델
 - 공통 부모 모델 `BaseModel`을 상속: `id`(UUID), `created_at`, `updated_at`.
 - 사용자를 가리킬 때는 `settings.AUTH_USER_MODEL`을 씀. `accounts.models.User`를 직접 import하지 않음.
 - 외래키 삭제 동작은 모두 `on_delete=models.PROTECT`. CASCADE를 쓰지 않음.
-- 기준 정보는 지우지 않고 `active = False`로 끔.
+- 마스터 데이터는 지우지 않고 `active = False`로 끔.
 - 관리자 화면에 보일 `__str__`과 한글 `verbose_name`을 붙임.
 
 ### 운행 기록 모델 (근무, 회차, 정차, 물건, 인수·인계 등)
 - `deleted_at`, `deleted_by`로 삭제 표시만. 기본 조회에서 삭제 표시된 행은 빠짐.
 - `version`(동시 수정 충돌 방지), `created_by`를 둘 것
-- 변경 이력은 django-simple-history로 남김 (기준 정보도 포함).
+- 변경 이력은 django-simple-history로 남김 (마스터 데이터도 포함).
 
 ### 값
 - 시각은 timezone 포함(`USE_TZ=True`). 근무 날짜(`work_date`)는 날짜로 따로 둠. 야간 근무는 시작한 날로 셈.
@@ -52,6 +52,10 @@ Flutter + Django + 문서를 한 저장소에 둠.
 - 테이블은 모델 코드 → `makemigrations` → `migrate` 순서로만 바꿈. DBeaver로 직접 바꾸지 않음.
 - 마이그레이션 파일은 커밋할 것
 
+### 주석
+- 코드를 그대로 설명하는 주석은 달지 않음. `#` 주석은 '왜'가 코드만으로 드러나지 않을 때만 짧게 사용
+-  클래스, 함수에는 무엇을 하는지 docstring("""""")을 쓸 것
+
 ## 도메인에서 꼭 지킬 것
 
 - 기사 위치 좌표는 서버로 보내거나 저장하지 않음. 도착 추천은 폰에서 계산하고 서버에는 거래처 id만 보냄.
@@ -65,3 +69,4 @@ Flutter + Django + 문서를 한 저장소에 둠.
 - 기능 작업은 Issue → 브랜치(`feat/3-master-models`) → PR → Squash merge. 문서·설정 같은 작은 변경은 main에 바로 커밋해도 됨
 - PR 설명에 무엇을, 왜를 쓰고 `Closes #번호`로 Issue를 연결.
 - 커밋 전에 `git status`로 `.env`가 없는지 확인할 것
+- 커밋·PR 제목의 범위(scope)는 `backend`, `app` 두 개만 씀. 둘 다 바꾸면 범위를 생략. 예: `feat(backend): …`
