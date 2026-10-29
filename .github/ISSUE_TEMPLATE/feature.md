@@ -1,5 +1,5 @@
 ---
-name: 기능
+name: 기능 요청
 about: 새로 만들 기능이나 개선할 점
 labels: feature
 ---

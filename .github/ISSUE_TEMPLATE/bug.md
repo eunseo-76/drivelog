@@ -1,5 +1,5 @@
 ---
-name: 버그
+name: 버그 신고
 about: 잘못 동작하는 것
 labels: bug
 ---
