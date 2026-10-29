@@ -4,7 +4,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from core.models import RecordModel
-from masters.models import Place, Vehicle
+from masters.models import Customer, ItemType, Place, Process, Vehicle
 
 
 class ShiftType(models.TextChoices):
@@ -172,3 +172,145 @@ class Stop(RecordModel):
     def __str__(self):
         place = self.place or "거래처 미정"
         return f"{place} {timezone.localtime(self.arrived_at):%H:%M}"
+
+
+class Cargo(RecordModel):
+    """물건. 한 번 인수해서 인계할 때까지 함께 다니는 짐 한 묶음."""
+
+    customer = models.ForeignKey(
+        Customer,
+        verbose_name="고객사",
+        on_delete=models.PROTECT,
+        related_name="cargos",
+    )
+    requester = models.ForeignKey(
+        Place,
+        verbose_name="의뢰처",
+        on_delete=models.PROTECT,
+        related_name="requested_cargos",
+        null=True,
+        blank=True,
+    )
+    item_type = models.ForeignKey(
+        ItemType,
+        verbose_name="품목",
+        on_delete=models.PROTECT,
+        related_name="cargos",
+    )
+    process = models.ForeignKey(
+        Process,
+        verbose_name="공정",
+        on_delete=models.PROTECT,
+        related_name="cargos",
+        null=True,
+        blank=True,
+    )
+    lot_count = models.PositiveIntegerField("LOT 수", null=True, blank=True)
+    qty = models.PositiveIntegerField("수량", null=True, blank=True)
+    carts = models.PositiveSmallIntegerField("대차 수", null=True, blank=True)
+    destination = models.ForeignKey(
+        Place,
+        verbose_name="목적지",
+        on_delete=models.PROTECT,
+        related_name="destination_cargos",
+        null=True,
+        blank=True,
+    )
+    used_suggestion = models.BooleanField("추천값 그대로 씀", default=False)
+    memo = models.CharField("메모", max_length=200, blank=True)
+
+    class Meta:
+        db_table = "cargos"
+        ordering = ["created_at"]
+        verbose_name = "물건"
+        verbose_name_plural = "물건"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(lot_count__isnull=True) | Q(lot_count__gte=1),
+                name="cargos_lot_count_gte_1",
+            ),
+            models.CheckConstraint(
+                condition=Q(qty__isnull=True) | Q(qty__gte=1),
+                name="cargos_qty_gte_1",
+            ),
+            models.CheckConstraint(
+                condition=Q(carts__isnull=True) | Q(carts__gte=1),
+                name="cargos_carts_gte_1",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.customer.short_name} {self.item_type}"
+
+
+class CargoEventKind(models.TextChoices):
+    """인수·인계 종류."""
+
+    PICKUP = "pickup", "인수"
+    DROPOFF = "dropoff", "인계"
+    PARTIAL_DROPOFF = "partial_dropoff", "일부 인계"
+
+
+class CargoEvent(RecordModel):
+    """인수·인계. 어느 정차에서 어느 물건을 싣거나 내렸나. 1번이 1건."""
+
+    cargo = models.ForeignKey(
+        Cargo,
+        verbose_name="물건",
+        on_delete=models.PROTECT,
+        related_name="events",
+    )
+    stop = models.ForeignKey(
+        Stop,
+        verbose_name="정차",
+        on_delete=models.PROTECT,
+        related_name="cargo_events",
+    )
+    kind = models.CharField("종류", max_length=20, choices=CargoEventKind.choices)
+    lot_count = models.PositiveIntegerField("LOT 수", null=True, blank=True)
+    qty = models.PositiveIntegerField("수량", null=True, blank=True)
+    recorded_at = models.DateTimeField("기록 시각")
+
+    class Meta:
+        db_table = "cargo_events"
+        ordering = ["recorded_at"]
+        verbose_name = "인수·인계"
+        verbose_name_plural = "인수·인계"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=CargoEventKind.values),
+                name="cargo_events_kind_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(kind=CargoEventKind.PARTIAL_DROPOFF)
+                | Q(lot_count__isnull=True, qty__isnull=True),
+                name="cargo_events_amount_only_for_partial",
+            ),
+            models.CheckConstraint(
+                condition=~Q(kind=CargoEventKind.PARTIAL_DROPOFF)
+                | Q(lot_count__isnull=False)
+                | Q(qty__isnull=False),
+                name="cargo_events_partial_has_amount",
+            ),
+            models.CheckConstraint(
+                condition=Q(lot_count__isnull=True) | Q(lot_count__gte=1),
+                name="cargo_events_lot_count_gte_1",
+            ),
+            models.CheckConstraint(
+                condition=Q(qty__isnull=True) | Q(qty__gte=1),
+                name="cargo_events_qty_gte_1",
+            ),
+            models.UniqueConstraint(
+                fields=["cargo"],
+                condition=Q(kind=CargoEventKind.PICKUP, deleted_at__isnull=True),
+                name="cargo_events_one_pickup_per_cargo",
+            ),
+            models.UniqueConstraint(
+                fields=["cargo"],
+                condition=Q(kind=CargoEventKind.DROPOFF, deleted_at__isnull=True),
+                name="cargo_events_one_dropoff_per_cargo",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} · {self.cargo}"
