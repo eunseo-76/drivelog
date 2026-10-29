@@ -57,8 +57,13 @@ uv run python manage.py runserver
 | `uv run python manage.py check` | 설정과 코드 검사 |
 | `uv run python manage.py makemigrations` | 모델 변경을 마이그레이션 파일로 만들기 |
 | `uv run python manage.py migrate` | 마이그레이션을 DB에 적용 |
+| `uv run python manage.py setup_groups` | 권한 그룹을 권한 표대로 맞춤 |
 | `uv run python manage.py runserver` | 개발 서버 실행 |
 | `uv run python manage.py shell` | Django가 연결된 Python 대화창 |
+
+### `uv run python manage.py setup_groups`
+- **언제:** DB를 새로 만들었을 때, 서버에 배포할 때, `accounts/management/commands/setup_groups.py`를 고쳤을 때
+- **주의:** 그룹 권한은 admin 화면에서 바꾸지 않음. 다음 실행 때 코드 내용으로 되돌아감. 권한을 바꾸려면 이 파일 고칠 것
 
 ## 규칙
 
