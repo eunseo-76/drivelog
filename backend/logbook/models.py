@@ -1,8 +1,10 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import F, Q
 from django.utils import timezone
 
+from core.errors import ErrorCode
 from core.models import RecordModel
 from masters.models import Customer, ItemType, Place, Process, Vehicle
 
@@ -70,6 +72,24 @@ class Shift(RecordModel):
 
     def __str__(self):
         return f"{self.work_date} {self.get_shift_type_display()} · {self.driver} · {self.vehicle}"
+
+    def clean(self):
+        super().clean()
+        if self.vehicle_id is None or self.started_at is None:
+            return
+        others = Shift.objects.filter(vehicle_id=self.vehicle_id).exclude(pk=self.pk)
+        others = others.filter(Q(ended_at__isnull=True) | Q(ended_at__gt=self.started_at))
+        if self.ended_at is not None:
+            others = others.filter(started_at__lt=self.ended_at)
+        if others.exists():
+            raise ValidationError(
+                {
+                    "started_at": ValidationError(
+                        "이 차량은 같은 시간에 다른 근무가 있습니다.",
+                        code=ErrorCode.SHIFT_OVERLAP,
+                    )
+                }
+            )
 
 
 class Run(RecordModel):
