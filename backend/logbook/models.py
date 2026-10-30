@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import F, Q
+from django.db.models import F, Q, Sum
 from django.utils import timezone
 
 from core.errors import ErrorCode
@@ -423,3 +423,65 @@ class CargoEvent(RecordModel):
 
     def __str__(self):
         return f"{self.get_kind_display()} · {self.cargo}"
+
+    def clean(self):
+        super().clean()
+        if self.cargo_id is None or self.stop_id is None or self.recorded_at is None:
+            return
+        errors = {}
+        self._check_stop_time(errors)
+        self._check_order(errors)
+        if self.kind == CargoEventKind.PARTIAL_DROPOFF:
+            self._check_partial_lot(errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def _check_stop_time(self, errors):
+        """기록 시각은 그 정차의 도착부터 출발 사이여야 한다."""
+        stop = self.stop
+        too_early = self.recorded_at < stop.arrived_at
+        too_late = stop.departed_at is not None and self.recorded_at > stop.departed_at
+        if too_early or too_late:
+            errors["recorded_at"] = ValidationError(
+                "기록 시각이 정차 시간을 벗어났습니다.", code=ErrorCode.OUTSIDE_STOP_TIME
+            )
+
+    def _check_order(self, errors):
+        """인계는 인수보다 뒤여야 한다. 인수를 고칠 때는 이미 있는 인계보다 앞이어야 한다."""
+        if "recorded_at" in errors:
+            return
+        others = CargoEvent.objects.filter(cargo_id=self.cargo_id).exclude(pk=self.pk)
+        if self.kind == CargoEventKind.PICKUP:
+            broken = others.filter(recorded_at__lt=self.recorded_at).exists()
+        else:
+            broken = not others.filter(
+                kind=CargoEventKind.PICKUP, recorded_at__lte=self.recorded_at
+            ).exists()
+        if broken:
+            errors["recorded_at"] = ValidationError(
+                "인계는 인수보다 뒤에 기록해야 합니다.", code=ErrorCode.DROPOFF_BEFORE_PICKUP
+            )
+
+    def _check_partial_lot(self, errors):
+        """제품의 일부 인계는 LOT 수가 있어야 하고, 그 합이 물건의 LOT 수를 넘으면 안 된다."""
+        cargo = self.cargo
+        if self.lot_count is None:
+            if cargo.item_type.is_product:
+                errors["lot_count"] = ValidationError(
+                    "제품의 일부 인계는 LOT 수를 넣어야 합니다.",
+                    code=ErrorCode.LOT_COUNT_REQUIRED,
+                )
+            return
+        if cargo.lot_count is None:
+            return
+        done = (
+            CargoEvent.objects.filter(cargo_id=self.cargo_id, kind=CargoEventKind.PARTIAL_DROPOFF)
+            .exclude(pk=self.pk)
+            .aggregate(total=Sum("lot_count"))["total"]
+            or 0
+        )
+        if done + self.lot_count > cargo.lot_count:
+            errors["lot_count"] = ValidationError(
+                f"남은 LOT은 {cargo.lot_count - done}개입니다.",
+                code=ErrorCode.PARTIAL_EXCEEDS_LOT,
+            )
