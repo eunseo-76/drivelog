@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.forms.models import BaseInlineFormSet
+from simple_history.admin import SimpleHistoryAdmin
 
 from .models import (
     Customer,
@@ -15,14 +16,14 @@ from .models import (
 
 
 @admin.register(Vehicle)
-class VehicleAdmin(admin.ModelAdmin):
+class VehicleAdmin(SimpleHistoryAdmin):
     list_display = ["name", "model_name", "plate_no", "active"]
     list_filter = ["active"]
     search_fields = ["name", "plate_no"]
 
 
 @admin.register(Customer)
-class CustomerAdmin(admin.ModelAdmin):
+class CustomerAdmin(SimpleHistoryAdmin):
     list_display = ["short_name", "name", "color", "active"]
     list_filter = ["active"]
     search_fields = ["name", "short_name"]
@@ -49,7 +50,7 @@ class CustomerPlaceInline(admin.TabularInline):
 
 
 @admin.register(Place)
-class PlaceAdmin(admin.ModelAdmin):
+class PlaceAdmin(SimpleHistoryAdmin):
     list_display = ["short_name", "name", "is_base", "building", "active"]
     list_filter = ["active", "is_base"]
     search_fields = ["name", "short_name", "address"]
@@ -57,21 +58,21 @@ class PlaceAdmin(admin.ModelAdmin):
 
 
 @admin.register(ItemType)
-class ItemTypeAdmin(admin.ModelAdmin):
+class ItemTypeAdmin(SimpleHistoryAdmin):
     list_display = ["name", "unit", "is_product", "sort_order", "active"]
     list_editable = ["sort_order"]
     list_filter = ["active"]
 
 
 @admin.register(Process)
-class ProcessAdmin(admin.ModelAdmin):
+class ProcessAdmin(SimpleHistoryAdmin):
     list_display = ["name", "sort_order", "active"]
     list_editable = ["sort_order"]
     list_filter = ["active"]
 
 
 @admin.register(RouteStandard)
-class RouteStandardAdmin(admin.ModelAdmin):
+class RouteStandardAdmin(SimpleHistoryAdmin):
     list_display = ["__str__", "std_meters", "std_minutes"]
     list_select_related = ["from_place", "to_place"]
     autocomplete_fields = ["from_place", "to_place"]
@@ -79,5 +80,5 @@ class RouteStandardAdmin(admin.ModelAdmin):
 
 
 @admin.register(Setting)
-class SettingAdmin(admin.ModelAdmin):
+class SettingAdmin(SimpleHistoryAdmin):
     list_display = ["key", "value", "description"]
