@@ -1,6 +1,11 @@
+import re
+
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import F, Q
+from simple_history.models import HistoricalRecords
 
+from core.errors import ErrorCode
 from core.models import BaseModel
 
 
@@ -11,6 +16,7 @@ class Vehicle(BaseModel):
     model_name = models.CharField("차종", max_length=100, blank=True)
     plate_no = models.CharField("차량 번호", max_length=20, blank=True)
     active = models.BooleanField("사용 중", default=True)
+    history = HistoricalRecords()
 
     class Meta:
         db_table = "vehicles"
@@ -40,6 +46,7 @@ class Customer(BaseModel):
     short_name = models.CharField("약칭", max_length=10, unique=True)
     color = models.CharField("칩 색", max_length=10, choices=CustomerColor.choices)
     active = models.BooleanField("사용 중", default=True)
+    history = HistoricalRecords()
 
     class Meta:
         db_table = "customers"
@@ -68,22 +75,15 @@ class Place(BaseModel):
     radius_m = models.PositiveIntegerField("도착 인식 반경(m)", default=100)
     is_base = models.BooleanField("기지", default=False)
     building = models.CharField("같은 건물", max_length=50, blank=True)
-    default_customer = models.ForeignKey(
-        Customer,
-        verbose_name="기본 고객사",
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="default_places",
-    )
+    active = models.BooleanField("사용 중", default=True)
     customers = models.ManyToManyField(
         Customer,
         verbose_name="연결 고객사",
-        blank=True,
+        through="CustomerPlace",
         related_name="places",
-        db_table="customer_places",
+        blank=True,
     )
-    active = models.BooleanField("사용 중", default=True)
+    history = HistoricalRecords()
 
     class Meta:
         db_table = "places"
@@ -93,6 +93,44 @@ class Place(BaseModel):
 
     def __str__(self):
         return self.name
+
+
+class CustomerPlace(BaseModel):
+    """거래처와 고객사의 연결. 이 거래처에서 인수할 때 고를 수 있는 고객사."""
+
+    place = models.ForeignKey(
+        Place,
+        verbose_name="거래처",
+        on_delete=models.PROTECT,
+        related_name="customer_links",
+    )
+    customer = models.ForeignKey(
+        Customer,
+        verbose_name="고객사",
+        on_delete=models.PROTECT,
+        related_name="place_links",
+    )
+    is_default = models.BooleanField("기본", default=False)
+    history = HistoricalRecords()
+
+    class Meta:
+        db_table = "customer_places"
+        verbose_name = "연결 고객사"
+        verbose_name_plural = "연결 고객사"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["place", "customer"],
+                name="customer_places_place_customer_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["place"],
+                condition=Q(is_default=True),
+                name="customer_places_one_default_per_place",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.place.short_name} – {self.customer.short_name}"
 
 
 class ItemType(BaseModel):
@@ -107,6 +145,7 @@ class ItemType(BaseModel):
     )
     sort_order = models.PositiveSmallIntegerField("표시 순서", default=0)
     active = models.BooleanField("사용 중", default=True)
+    history = HistoricalRecords()
 
     class Meta:
         db_table = "item_types"
@@ -124,6 +163,7 @@ class Process(BaseModel):
     name = models.CharField("이름", max_length=20, unique=True)
     sort_order = models.PositiveSmallIntegerField("표시 순서", default=0)
     active = models.BooleanField("사용 중", default=True)
+    history = HistoricalRecords()
 
     class Meta:
         db_table = "processes"
@@ -153,6 +193,7 @@ class RouteStandard(BaseModel):
     std_meters = models.PositiveIntegerField("표준 거리(m)")
     std_minutes = models.PositiveSmallIntegerField("표준 시간(분)")
     memo = models.CharField("메모", max_length=200, blank=True)
+    history = HistoricalRecords()
 
     class Meta:
         db_table = "route_standards"
@@ -183,12 +224,18 @@ class SettingKey(models.TextChoices):
     MIN_APP_VERSION = "min_app_version", "앱 최소 버전"
 
 
+TIME_KEYS = {SettingKey.DAY_SHIFT_START, SettingKey.NIGHT_SHIFT_START}
+TIME_PATTERN = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+VERSION_PATTERN = re.compile(r"\d+\.\d+\.\d+")
+
+
 class Setting(BaseModel):
     """설정값. 관리자 화면에서 바꾸는 값. 키 하나에 한 줄."""
 
     key = models.CharField("항목", max_length=50, choices=SettingKey.choices, unique=True)
     value = models.TextField("값", blank=True)
     description = models.CharField("설명", max_length=200, blank=True)
+    history = HistoricalRecords()
 
     class Meta:
         db_table = "settings"
@@ -204,3 +251,24 @@ class Setting(BaseModel):
 
     def __str__(self):
         return self.get_key_display()
+
+    def clean(self):
+        super().clean()
+        if self.key in TIME_KEYS and not TIME_PATTERN.fullmatch(self.value):
+            raise ValidationError(
+                {
+                    "value": ValidationError(
+                        "시각은 HH:MM 형식으로 넣어 주세요. 예: 06:00",
+                        code=ErrorCode.INVALID_TIME_FORMAT,
+                    )
+                }
+            )
+        if self.key == SettingKey.MIN_APP_VERSION and not VERSION_PATTERN.fullmatch(self.value):
+            raise ValidationError(
+                {
+                    "value": ValidationError(
+                        "버전은 1.2.3 형식으로 넣어 주세요.",
+                        code=ErrorCode.INVALID_VERSION_FORMAT,
+                    )
+                }
+            )
