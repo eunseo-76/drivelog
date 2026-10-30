@@ -4,7 +4,18 @@ from django.contrib.auth.models import Group, Permission
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-MASTER_MODELS = ["vehicle", "customer", "place", "itemtype", "process", "routestandard"]
+MASTER_MODELS = [
+    "vehicle",
+    "customer",
+    "place",
+    "customerplace",
+    "itemtype",
+    "process",
+    "routestandard",
+]
+LOGBOOK_MODELS = ["shift", "run", "stop", "cargo", "cargoevent"]
+ADMIN_MENUS = ["view_status", "view_analysis", "view_driver_detail", "export_excel", "view_history"]
+VIEWER_MENUS = ["view_status", "view_analysis"]
 
 
 def perms(app_label, models, actions):
@@ -17,9 +28,17 @@ GROUP_PERMISSIONS = {
         *perms("masters", MASTER_MODELS, ["view", "add", "change"]),
         *perms("masters", ["setting"], ["view", "change"]),
         *perms("accounts", ["user"], ["view", "add", "change"]),
+        *perms("logbook", LOGBOOK_MODELS, ["view", "add", "change"]),
+        *[f"logbook.{name}" for name in ADMIN_MENUS],
     ],
-    "driver": perms("masters", MASTER_MODELS, ["view"]),
-    "viewer": perms("masters", MASTER_MODELS, ["view"]),
+    "driver": [
+        *perms("masters", MASTER_MODELS, ["view"]),
+        *perms("logbook", LOGBOOK_MODELS, ["view", "add", "change"]),
+    ],
+    "viewer": [
+        *perms("masters", MASTER_MODELS, ["view"]),
+        *[f"logbook.{name}" for name in VIEWER_MENUS],
+    ],
 }
 
 

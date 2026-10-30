@@ -45,6 +45,13 @@ class Shift(RecordModel):
         ordering = ["-started_at"]
         verbose_name = "근무"
         verbose_name_plural = "근무"
+        permissions = [
+            ("view_status", "현황 보기"),
+            ("view_analysis", "분석 보기"),
+            ("view_driver_detail", "기사 상세 보기"),
+            ("export_excel", "엑셀 내보내기"),
+            ("view_history", "수정 이력 보기"),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=Q(shift_type__in=ShiftType.values),
