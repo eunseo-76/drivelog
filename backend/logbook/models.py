@@ -308,6 +308,49 @@ class Cargo(RecordModel):
     def __str__(self):
         return f"{self.customer.short_name} {self.item_type}"
 
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.item_type_id is not None:
+            self._check_product_fields(errors)
+        self._check_active_places(errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def _check_product_fields(self, errors):
+        """제품이면 LOT 수가 있어야 하고, 제품이 아니면 제품 전용 칸이 비어 있어야 한다."""
+        if self.item_type.is_product:
+            if self.lot_count is None:
+                errors["lot_count"] = ValidationError(
+                    "제품은 LOT 수를 넣어야 합니다.", code=ErrorCode.LOT_COUNT_REQUIRED
+                )
+            return
+        product_only = {
+            "process": self.process_id,
+            "lot_count": self.lot_count,
+            "carts": self.carts,
+        }
+        for field, value in product_only.items():
+            if value is not None:
+                errors[field] = ValidationError(
+                    "제품일 때만 넣을 수 있습니다.", code=ErrorCode.PRODUCT_ONLY_FIELD
+                )
+
+    def _check_active_places(self, errors):
+        """새로 고른 의뢰처·목적지는 사용 중인 거래처여야 한다."""
+        before = (
+            Cargo.all_objects.filter(pk=self.pk).values("requester_id", "destination_id").first()
+            or {}
+        )
+        for field in ("requester", "destination"):
+            place_id = getattr(self, f"{field}_id")
+            if place_id is None or place_id == before.get(f"{field}_id"):
+                continue
+            if not Place.objects.filter(pk=place_id, active=True).exists():
+                errors[field] = ValidationError(
+                    "사용 중지된 거래처입니다.", code=ErrorCode.INACTIVE_PLACE
+                )
+
 
 class CargoEventKind(models.TextChoices):
     """인수·인계 종류."""
