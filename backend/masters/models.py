@@ -1,5 +1,6 @@
 from django.db import models
 from django.db.models import F, Q
+from simple_history.models import HistoricalRecords
 
 from core.models import BaseModel
 
@@ -11,6 +12,7 @@ class Vehicle(BaseModel):
     model_name = models.CharField("차종", max_length=100, blank=True)
     plate_no = models.CharField("차량 번호", max_length=20, blank=True)
     active = models.BooleanField("사용 중", default=True)
+    history = HistoricalRecords()
 
     class Meta:
         db_table = "vehicles"
@@ -40,6 +42,7 @@ class Customer(BaseModel):
     short_name = models.CharField("약칭", max_length=10, unique=True)
     color = models.CharField("칩 색", max_length=10, choices=CustomerColor.choices)
     active = models.BooleanField("사용 중", default=True)
+    history = HistoricalRecords()
 
     class Meta:
         db_table = "customers"
@@ -84,6 +87,7 @@ class Place(BaseModel):
         db_table="customer_places",
     )
     active = models.BooleanField("사용 중", default=True)
+    history = HistoricalRecords(m2m_fields=[customers])
 
     class Meta:
         db_table = "places"
@@ -107,6 +111,7 @@ class ItemType(BaseModel):
     )
     sort_order = models.PositiveSmallIntegerField("표시 순서", default=0)
     active = models.BooleanField("사용 중", default=True)
+    history = HistoricalRecords()
 
     class Meta:
         db_table = "item_types"
@@ -124,6 +129,7 @@ class Process(BaseModel):
     name = models.CharField("이름", max_length=20, unique=True)
     sort_order = models.PositiveSmallIntegerField("표시 순서", default=0)
     active = models.BooleanField("사용 중", default=True)
+    history = HistoricalRecords()
 
     class Meta:
         db_table = "processes"
@@ -153,6 +159,7 @@ class RouteStandard(BaseModel):
     std_meters = models.PositiveIntegerField("표준 거리(m)")
     std_minutes = models.PositiveSmallIntegerField("표준 시간(분)")
     memo = models.CharField("메모", max_length=200, blank=True)
+    history = HistoricalRecords()
 
     class Meta:
         db_table = "route_standards"
@@ -189,6 +196,7 @@ class Setting(BaseModel):
     key = models.CharField("항목", max_length=50, choices=SettingKey.choices, unique=True)
     value = models.TextField("값", blank=True)
     description = models.CharField("설명", max_length=200, blank=True)
+    history = HistoricalRecords()
 
     class Meta:
         db_table = "settings"
