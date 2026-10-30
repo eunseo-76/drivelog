@@ -71,23 +71,15 @@ class Place(BaseModel):
     radius_m = models.PositiveIntegerField("도착 인식 반경(m)", default=100)
     is_base = models.BooleanField("기지", default=False)
     building = models.CharField("같은 건물", max_length=50, blank=True)
-    default_customer = models.ForeignKey(
-        Customer,
-        verbose_name="기본 고객사",
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="default_places",
-    )
+    active = models.BooleanField("사용 중", default=True)
     customers = models.ManyToManyField(
         Customer,
         verbose_name="연결 고객사",
-        blank=True,
+        through="CustomerPlace",
         related_name="places",
-        db_table="customer_places",
+        blank=True,
     )
-    active = models.BooleanField("사용 중", default=True)
-    history = HistoricalRecords(m2m_fields=[customers])
+    history = HistoricalRecords()
 
     class Meta:
         db_table = "places"
@@ -97,6 +89,44 @@ class Place(BaseModel):
 
     def __str__(self):
         return self.name
+
+
+class CustomerPlace(BaseModel):
+    """거래처와 고객사의 연결. 이 거래처에서 인수할 때 고를 수 있는 고객사."""
+
+    place = models.ForeignKey(
+        Place,
+        verbose_name="거래처",
+        on_delete=models.PROTECT,
+        related_name="customer_links",
+    )
+    customer = models.ForeignKey(
+        Customer,
+        verbose_name="고객사",
+        on_delete=models.PROTECT,
+        related_name="place_links",
+    )
+    is_default = models.BooleanField("기본", default=False)
+    history = HistoricalRecords()
+
+    class Meta:
+        db_table = "customer_places"
+        verbose_name = "연결 고객사"
+        verbose_name_plural = "연결 고객사"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["place", "customer"],
+                name="customer_places_place_customer_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["place"],
+                condition=Q(is_default=True),
+                name="customer_places_one_default_per_place",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.place.short_name} – {self.customer.short_name}"
 
 
 class ItemType(BaseModel):
