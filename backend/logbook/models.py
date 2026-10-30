@@ -92,6 +92,15 @@ class Shift(RecordModel):
             )
 
 
+def _outside_shift(shift, start, end):
+    """start~end가 근무 시간을 벗어나면 True. 진행 중인 근무는 끝이 없는 것으로 본다."""
+    if start < shift.started_at:
+        return True
+    if shift.ended_at is None:
+        return False
+    return start > shift.ended_at or (end is not None and end > shift.ended_at)
+
+
 class Run(RecordModel):
     """회차. 기지에서 출발해 기지로 돌아올 때까지."""
 
@@ -123,6 +132,20 @@ class Run(RecordModel):
 
     def __str__(self):
         return f"{self.shift} · {timezone.localtime(self.started_at):%H:%M} 출발"
+
+    def clean(self):
+        super().clean()
+        if self.shift_id is None or self.started_at is None:
+            return
+        if _outside_shift(self.shift, self.started_at, self.ended_at):
+            raise ValidationError(
+                {
+                    "started_at": ValidationError(
+                        "회차 시각이 근무 시간을 벗어났습니다.",
+                        code=ErrorCode.OUTSIDE_SHIFT_TIME,
+                    )
+                }
+            )
 
 
 class ArriveSource(models.TextChoices):
@@ -192,6 +215,29 @@ class Stop(RecordModel):
     def __str__(self):
         place = self.place or "거래처 미정"
         return f"{place} {timezone.localtime(self.arrived_at):%H:%M}"
+
+    def clean(self):
+        super().clean()
+        if self.shift_id is None or self.arrived_at is None:
+            return
+        if self.run_id is not None and self.run.shift_id != self.shift_id:
+            raise ValidationError(
+                {
+                    "run": ValidationError(
+                        "이 회차는 다른 근무의 회차입니다.",
+                        code=ErrorCode.SHIFT_MISMATCH,
+                    )
+                }
+            )
+        if _outside_shift(self.shift, self.arrived_at, self.departed_at):
+            raise ValidationError(
+                {
+                    "arrived_at": ValidationError(
+                        "정차 시각이 근무 시간을 벗어났습니다.",
+                        code=ErrorCode.OUTSIDE_SHIFT_TIME,
+                    )
+                }
+            )
 
 
 class Cargo(RecordModel):
