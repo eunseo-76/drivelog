@@ -1,7 +1,11 @@
+import re
+
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import F, Q
 from simple_history.models import HistoricalRecords
 
+from core.errors import ErrorCode
 from core.models import BaseModel
 
 
@@ -220,6 +224,11 @@ class SettingKey(models.TextChoices):
     MIN_APP_VERSION = "min_app_version", "앱 최소 버전"
 
 
+TIME_KEYS = {SettingKey.DAY_SHIFT_START, SettingKey.NIGHT_SHIFT_START}
+TIME_PATTERN = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+VERSION_PATTERN = re.compile(r"\d+\.\d+\.\d+")
+
+
 class Setting(BaseModel):
     """설정값. 관리자 화면에서 바꾸는 값. 키 하나에 한 줄."""
 
@@ -242,3 +251,24 @@ class Setting(BaseModel):
 
     def __str__(self):
         return self.get_key_display()
+
+    def clean(self):
+        super().clean()
+        if self.key in TIME_KEYS and not TIME_PATTERN.fullmatch(self.value):
+            raise ValidationError(
+                {
+                    "value": ValidationError(
+                        "시각은 HH:MM 형식으로 넣어 주세요. 예: 06:00",
+                        code=ErrorCode.INVALID_TIME_FORMAT,
+                    )
+                }
+            )
+        if self.key == SettingKey.MIN_APP_VERSION and not VERSION_PATTERN.fullmatch(self.value):
+            raise ValidationError(
+                {
+                    "value": ValidationError(
+                        "버전은 1.2.3 형식으로 넣어 주세요.",
+                        code=ErrorCode.INVALID_VERSION_FORMAT,
+                    )
+                }
+            )
