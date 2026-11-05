@@ -5,6 +5,7 @@ from rest_framework.routers import DefaultRouter
 from masters.views import (
     CustomerViewSet,
     ItemtypeViewSet,
+    PlaceViewSet,
     ProcessViewSet,
     SettingViewSet,
     VehicleViewSet,
@@ -16,6 +17,7 @@ router.register("vehicle", VehicleViewSet)
 router.register("itemtype", ItemtypeViewSet)
 router.register("process", ProcessViewSet)
 router.register("setting", SettingViewSet)
+router.register("places", PlaceViewSet)
 
 urlpatterns = [
     path("admin/", admin.site.urls),

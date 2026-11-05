@@ -2,10 +2,11 @@
 
 from rest_framework import viewsets
 
-from .models import Customer, ItemType, Process, Setting, Vehicle
+from .models import Customer, ItemType, Place, Process, Setting, Vehicle
 from .serializers import (
     CustomerSerializer,
     ItemTypeSerializer,
+    PlaceSerializer,
     ProcessSerializer,
     SettingSerializer,
     VehicleSerializer,
@@ -45,3 +46,10 @@ class SettingViewSet(viewsets.ReadOnlyModelViewSet):
 
     queryset = Setting.objects.all()
     serializer_class = SettingSerializer
+
+
+class PlaceViewSet(viewsets.ReadOnlyModelViewSet):
+    """거래처 조회. 연결 고객사를 함께 돌려준다."""
+
+    queryset = Place.objects.prefetch_related("customer_links")
+    serializer_class = PlaceSerializer

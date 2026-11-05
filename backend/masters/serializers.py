@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-from .models import Customer, ItemType, Process, Setting, Vehicle
+from .models import Customer, CustomerPlace, ItemType, Place, Process, Setting, Vehicle
 
 
 class CustomerSerializer(serializers.ModelSerializer):
@@ -43,3 +43,35 @@ class SettingSerializer(serializers.ModelSerializer):
     class Meta:
         model = Setting
         fields = ["key", "value"]
+
+
+class CustomerLinkSerializer(serializers.ModelSerializer):
+    """거래처에 연결된 고객사와 기본 여부."""
+
+    class Meta:
+        model = CustomerPlace
+        fields = ["customer", "is_default"]
+
+
+class PlaceSerializer(serializers.ModelSerializer):
+    """거래처. 도착 추천용 좌표와 인수용 고객사 칩"""
+
+    class Meta:
+        model = Place
+        fields = [
+            "id",
+            "name",
+            "short_name",
+            "address",
+            "latitude",
+            "longitude",
+            "radius_m",
+            "is_base",
+            "building",
+            "active",
+            "customer_links",
+        ]
+        extra_kwargs = {
+            "latitude": {"coerce_to_string": False},
+            "longitude": {"coerce_to_string": False},
+        }
