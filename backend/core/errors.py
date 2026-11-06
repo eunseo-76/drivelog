@@ -16,3 +16,4 @@ class ErrorCode(StrEnum):
     PARTIAL_EXCEEDS_LOT = "partial_exceeds_lot"
     DROPOFF_BEFORE_PICKUP = "dropoff_before_pickup"
     OUTSIDE_STOP_TIME = "outside_stop_time"
+    CONFLICT = "conflict"
