@@ -1,0 +1,23 @@
+@host = http://127.0.0.1:8000/api/v1
+
+### 1. 로그인
+# @name login
+POST {{host}}/auth/login/
+Content-Type: application/json
+
+{
+    "username": "{{$dotenv API_TEST_USERNAME}}",
+    "password": "{{$dotenv API_TEST_PASSWORD}}"
+}
+
+### 2. 거래처 목록 (토큰으로)
+GET {{host}}/places/
+Authorization: Token {{login.response.body.token}}
+
+### 3. 이 기기 로그아웃
+POST {{host}}/auth/logout/
+Authorization: Token {{login.response.body.token}}
+
+### 4. 로그아웃한 토큰으로 다시 (401이어야 함)
+GET {{host}}/places/
+Authorization: Token {{login.response.body.token}}
