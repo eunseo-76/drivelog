@@ -1,10 +1,12 @@
 from django.contrib import admin
 from django.urls import include, path
+from knox.views import LogoutAllView, LogoutView
 from rest_framework.routers import DefaultRouter
 
+from accounts.views import LoginView
 from masters.views import (
     CustomerViewSet,
-    ItemtypeViewSet,
+    ItemTypeViewSet,
     PlaceViewSet,
     ProcessViewSet,
     SettingViewSet,
@@ -13,13 +15,16 @@ from masters.views import (
 
 router = DefaultRouter()
 router.register("customers", CustomerViewSet)
-router.register("vehicle", VehicleViewSet)
-router.register("itemtype", ItemtypeViewSet)
-router.register("process", ProcessViewSet)
-router.register("setting", SettingViewSet)
+router.register("vehicles", VehicleViewSet)
+router.register("itemtypes", ItemTypeViewSet)
+router.register("processes", ProcessViewSet)
+router.register("settings", SettingViewSet)
 router.register("places", PlaceViewSet)
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("api/v1/auth/login/", LoginView.as_view()),
+    path("api/v1/auth/logout/", LogoutView.as_view()),
+    path("api/v1/auth/logout-all/", LogoutAllView.as_view()),
     path("api/v1/", include(router.urls)),
 ]

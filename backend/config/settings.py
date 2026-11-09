@@ -152,6 +152,7 @@ if DEBUG:
     )
 
 REST_KNOX = {
-    "TOKEN_TTL": timedelta(days=30),
+    "TOKEN_TTL": timedelta(days=env.int("TOKEN_TTL_DAYS", default=90)),
     "AUTO_REFRESH": True,
+    "USER_SERIALIZER": "accounts.serializers.UserSerializer",
 }
