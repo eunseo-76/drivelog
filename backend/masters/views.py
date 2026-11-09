@@ -27,7 +27,7 @@ class VehicleViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = VehicleSerializer
 
 
-class ItemtypeViewSet(viewsets.ReadOnlyModelViewSet):
+class ItemTypeViewSet(viewsets.ReadOnlyModelViewSet):
     """품목 조회"""
 
     queryset = ItemType.objects.all()
