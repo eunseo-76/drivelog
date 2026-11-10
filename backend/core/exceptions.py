@@ -14,7 +14,10 @@ from rest_framework.views import exception_handler
 from core.errors import ErrorCode
 
 NON_FIELD_KEYS = {NON_FIELD_ERRORS, api_settings.NON_FIELD_ERRORS_KEY}
-CONSTRAINT_CODES = {}
+CONSTRAINT_CODES = {
+    "shifts_one_open_per_vehicle": ErrorCode.OPEN_SHIFT_EXISTS,
+    "shifts_one_open_per_driver": ErrorCode.OPEN_SHIFT_EXISTS,
+}
 
 
 def api_exception_handler(exc, context):
