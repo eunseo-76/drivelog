@@ -17,3 +17,5 @@ class ErrorCode(StrEnum):
     DROPOFF_BEFORE_PICKUP = "dropoff_before_pickup"
     OUTSIDE_STOP_TIME = "outside_stop_time"
     CONFLICT = "conflict"
+    OPEN_SHIFT_EXISTS = "open_shift_exists"
+    SHIFT_ALREADY_ENDED = "shift_already_ended"

@@ -1,4 +1,5 @@
 @host = http://127.0.0.1:8000/api/v1
+@vehicle = 434b8fbc-d2cf-4459-9281-d6d7377c8a5a
 
 ### 1. 로그인
 # @name login
@@ -20,4 +21,31 @@ Authorization: Token {{login.response.body.token}}
 
 ### 4. 로그아웃한 토큰으로 다시 (401이어야 함)
 GET {{host}}/places/
+Authorization: Token {{login.response.body.token}}
+
+### 5. 근무 시작
+# @name shift
+POST {{host}}/shifts/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "id": "{{$guid}}",
+    "vehicle": "{{vehicle}}",
+    "started_at": "2026-11-09T20:10:00+09:00",
+    "start_km": 152340
+}
+
+### 6. 근무 종료
+POST {{host}}/shifts/{{여기에_근무_id}}/end/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "ended_at": "2026-11-10T07:30:00+09:00",
+    "end_km": 152498
+}
+
+### 7. 내 근무 목록
+GET {{host}}/shifts/
 Authorization: Token {{login.response.body.token}}

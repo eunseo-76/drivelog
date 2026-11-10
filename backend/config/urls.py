@@ -4,6 +4,7 @@ from knox.views import LogoutAllView, LogoutView
 from rest_framework.routers import DefaultRouter
 
 from accounts.views import LoginView
+from logbook.views import ShiftViewSet
 from masters.views import (
     CustomerViewSet,
     ItemTypeViewSet,
@@ -16,10 +17,11 @@ from masters.views import (
 router = DefaultRouter()
 router.register("customers", CustomerViewSet)
 router.register("vehicles", VehicleViewSet)
-router.register("itemtypes", ItemTypeViewSet)
+router.register("item-types", ItemTypeViewSet)
 router.register("processes", ProcessViewSet)
 router.register("settings", SettingViewSet)
 router.register("places", PlaceViewSet)
+router.register("shifts", ShiftViewSet, basename="shift")
 
 urlpatterns = [
     path("admin/", admin.site.urls),
