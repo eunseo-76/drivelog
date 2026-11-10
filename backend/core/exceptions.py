@@ -17,6 +17,7 @@ NON_FIELD_KEYS = {NON_FIELD_ERRORS, api_settings.NON_FIELD_ERRORS_KEY}
 CONSTRAINT_CODES = {
     "shifts_one_open_per_vehicle": ErrorCode.OPEN_SHIFT_EXISTS,
     "shifts_one_open_per_driver": ErrorCode.OPEN_SHIFT_EXISTS,
+    "stops_one_open_per_shift": ErrorCode.OPEN_STOP_EXISTS,
 }
 
 

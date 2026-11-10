@@ -1,5 +1,9 @@
 @host = http://127.0.0.1:8000/api/v1
 @vehicle = 434b8fbc-d2cf-4459-9281-d6d7377c8a5a
+@base = b6af0f0d-6cb6-4f62-a256-5d6fb0daa2c6
+@tlb = 292700a2-7edb-46f9-a0ad-517384fba359
+@day = 2026-11-08
+@h = 08
 
 ### 1. 로그인
 # @name login
@@ -11,19 +15,7 @@ Content-Type: application/json
     "password": "{{$dotenv API_TEST_PASSWORD}}"
 }
 
-### 2. 거래처 목록 (토큰으로)
-GET {{host}}/places/
-Authorization: Token {{login.response.body.token}}
-
-### 3. 이 기기 로그아웃
-POST {{host}}/auth/logout/
-Authorization: Token {{login.response.body.token}}
-
-### 4. 로그아웃한 토큰으로 다시 (401이어야 함)
-GET {{host}}/places/
-Authorization: Token {{login.response.body.token}}
-
-### 5. 근무 시작
+### 2. 근무 시작
 # @name shift
 POST {{host}}/shifts/
 Authorization: Token {{login.response.body.token}}
@@ -32,20 +24,99 @@ Content-Type: application/json
 {
     "id": "{{$guid}}",
     "vehicle": "{{vehicle}}",
-    "started_at": "2026-11-09T20:10:00+09:00",
-    "start_km": 152340
+    "started_at": "{{day}}T{{h}}:00:00+09:00",
+    "start_km": 152500
 }
 
-### 6. 근무 종료
-POST {{host}}/shifts/{{여기에_근무_id}}/end/
+### 3. 도착: 기지
+# @name stopBase
+POST {{host}}/stops/
 Authorization: Token {{login.response.body.token}}
 Content-Type: application/json
 
 {
-    "ended_at": "2026-11-10T07:30:00+09:00",
-    "end_km": 152498
+    "id": "{{$guid}}",
+    "shift": "{{shift.response.body.id}}",
+    "place": "{{base}}",
+    "arrive_source": "manual",
+    "arrived_at": "{{day}}T{{h}}:00:00+09:00"
 }
 
-### 7. 내 근무 목록
+### 4. 출발: 기지 (회차 시작)
+POST {{host}}/stops/{{stopBase.response.body.id}}/depart/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "departed_at": "{{day}}T{{h}}:10:00+09:00"
+}
+
+### 5. 도착: TLB
+# @name stopTlb
+POST {{host}}/stops/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "id": "{{$guid}}",
+    "shift": "{{shift.response.body.id}}",
+    "place": "{{tlb}}",
+    "arrive_source": "suggested",
+    "arrived_at": "{{day}}T{{h}}:25:00+09:00"
+}
+
+### 6. 출발: TLB
+POST {{host}}/stops/{{stopTlb.response.body.id}}/depart/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "departed_at": "{{day}}T{{h}}:40:00+09:00",
+    "depart_source": "manual"
+}
+
+### 7. 도착: 기지 (회차 끝)
+POST {{host}}/stops/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "id": "{{$guid}}",
+    "shift": "{{shift.response.body.id}}",
+    "place": "{{base}}",
+    "arrive_source": "suggested",
+    "arrived_at": "{{day}}T{{h}}:55:00+09:00"
+}
+
+### 8. 이 근무의 회차
+GET {{host}}/runs/?shift={{shift.response.body.id}}
+Authorization: Token {{login.response.body.token}}
+
+### 9. 근무 종료
+POST {{host}}/shifts/{{shift.response.body.id}}/end/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "ended_at": "{{day}}T{{h}}:59:00+09:00",
+    "end_km": 152560
+}
+
+### 10. 이 근무의 정차
+GET {{host}}/stops/?shift={{shift.response.body.id}}
+Authorization: Token {{login.response.body.token}}
+
+
+### ──────────────────
+
+### 내 근무 목록
 GET {{host}}/shifts/
+Authorization: Token {{login.response.body.token}}
+
+### 거래처 목록
+GET {{host}}/places/
+Authorization: Token {{login.response.body.token}}
+
+### 이 기기 로그아웃
+POST {{host}}/auth/logout/
 Authorization: Token {{login.response.body.token}}

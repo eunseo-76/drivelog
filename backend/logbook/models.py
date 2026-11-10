@@ -163,6 +163,13 @@ class ArriveSource(models.TextChoices):
     LATER = "later", "나중에 고름"
 
 
+class DepartSource(models.TextChoices):
+    """출발 시간을 기록한 방법."""
+
+    BUTTON = "button", "버튼"
+    MANUAL = "manual", "나중에 입력"
+
+
 class Stop(RecordModel):
     """정차. 한 거래처에 도착해서 출발할 때까지."""
 
@@ -193,6 +200,9 @@ class Stop(RecordModel):
     )
     arrived_at = models.DateTimeField("도착 시각")
     departed_at = models.DateTimeField("출발 시각", null=True, blank=True)
+    depart_source = models.CharField(
+        "출발 기록 방법", max_length=10, choices=DepartSource.choices, blank=True
+    )
 
     class Meta:
         db_table = "stops"
@@ -211,6 +221,11 @@ class Stop(RecordModel):
             models.CheckConstraint(
                 condition=Q(departed_at__isnull=True) | Q(departed_at__gte=F("arrived_at")),
                 name="stops_departed_after_arrived",
+            ),
+            models.CheckConstraint(
+                condition=Q(departed_at__isnull=True, depart_source="")
+                | Q(departed_at__isnull=False, depart_source__in=DepartSource.values),
+                name="stops_depart_source_matches_departed",
             ),
             models.UniqueConstraint(
                 fields=["shift"],
