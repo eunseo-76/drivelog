@@ -2,8 +2,8 @@
 
 from rest_framework import serializers
 
-from logbook.models import Shift
-from masters.models import Vehicle
+from logbook.models import ArriveSource, DepartSource, Run, Shift, Stop
+from masters.models import Place, Vehicle
 
 
 class ShiftSerializer(serializers.ModelSerializer):
@@ -39,3 +39,57 @@ class ShiftEndInput(serializers.Serializer):
 
     ended_at = serializers.DateTimeField()
     end_km = serializers.IntegerField(min_value=0)
+
+
+class OwnShiftField(serializers.PrimaryKeyRelatedField):
+    """로그인 한 기사의 근무만 고를 수 있는 필드."""
+
+    def get_queryset(self):
+        return Shift.objects.filter(driver=self.context["request"].user)
+
+
+class StopSerializer(serializers.ModelSerializer):
+    """정차. 응답용."""
+
+    class Meta:
+        model = Stop
+        fields = [
+            "id",
+            "shift",
+            "run",
+            "place",
+            "arrive_source",
+            "arrived_at",
+            "departed_at",
+            "depart_source",
+            "version",
+        ]
+
+
+class RunSerializer(serializers.ModelSerializer):
+    """회차. 응답용."""
+
+    class Meta:
+        model = Run
+        fields = ["id", "shift", "started_at", "ended_at", "version"]
+
+
+class StopArriveInput(serializers.Serializer):
+    """도착 요청."""
+
+    id = serializers.UUIDField()
+    shift = OwnShiftField()
+    place = serializers.PrimaryKeyRelatedField(
+        queryset=Place.objects.filter(active=True), allow_null=True
+    )
+    arrive_source = serializers.ChoiceField(choices=ArriveSource.choices)
+    arrived_at = serializers.DateTimeField()
+
+
+class StopDepartInput(serializers.Serializer):
+    """출발 요청."""
+
+    departed_at = serializers.DateTimeField()
+    depart_source = serializers.ChoiceField(
+        choices=DepartSource.choices, default=DepartSource.BUTTON
+    )

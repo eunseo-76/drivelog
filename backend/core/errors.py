@@ -19,3 +19,6 @@ class ErrorCode(StrEnum):
     CONFLICT = "conflict"
     OPEN_SHIFT_EXISTS = "open_shift_exists"
     SHIFT_ALREADY_ENDED = "shift_already_ended"
+    OPEN_STOP_EXISTS = "open_stop_exists"
+    STOP_ALREADY_DEPARTED = "stop_already_departed"
+    DEPART_IN_FUTURE = "depart_in_future"
