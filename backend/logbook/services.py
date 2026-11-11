@@ -7,7 +7,16 @@ from django.db import transaction
 from django.utils import timezone
 
 from core.errors import ErrorCode
-from logbook.models import DepartSource, Run, Shift, ShiftType, Stop
+from logbook.models import (
+    Cargo,
+    CargoEvent,
+    CargoEventKind,
+    DepartSource,
+    Run,
+    Shift,
+    ShiftType,
+    Stop,
+)
 from masters.models import SettingKey
 from masters.services import get_setting
 
@@ -58,6 +67,21 @@ def _close_open_stop_and_run(shift, closed_at):
         run.version += 1
         run.full_clean()
         run.save()
+
+
+def _check_shift_open(shift):
+    """근무가 진행 중인지 확인한다. 끝난 근무에는 기록을 더하지 않는다."""
+    if shift.ended_at is not None:
+        raise ValidationError("이미 종료된 근무입니다.", code=ErrorCode.SHIFT_ALREADY_ENDED)
+
+
+def _find_vehicle_id(cargo):
+    """물건이 실린 차량의 id. 인수한 정차가 속한 근무의 차량."""
+    return (
+        CargoEvent.objects.filter(cargo=cargo, kind=CargoEventKind.PICKUP)
+        .values_list("stop__shift__vehicle_id", flat=True)
+        .first()
+    )
 
 
 @transaction.atomic
@@ -131,3 +155,60 @@ def depart(*, user, stop, departed_at, depart_source):
         run.full_clean()
         run.save(force_insert=True)
     return stop
+
+
+@transaction.atomic
+def pick_up(*, user, id, event_id, stop, recorded_at, **cargo_fields):
+    """인수한다. 물건과 인수 기록을 함께 만든다."""
+    _check_shift_open(stop.shift)
+
+    cargo = Cargo(id=id, created_by=user, **cargo_fields)
+    cargo.full_clean()
+    cargo.save(force_insert=True)
+
+    event = CargoEvent(
+        id=event_id,
+        created_by=user,
+        cargo=cargo,
+        stop=stop,
+        kind=CargoEventKind.PICKUP,
+        recorded_at=recorded_at,
+    )
+    event.full_clean()
+    event.save(force_insert=True)
+    return cargo
+
+
+@transaction.atomic
+def drop_off(*, user, id, cargo, stop, kind, recorded_at, lot_count=None, qty=None):
+    """인계한다. 전부 or 일부. 같은 차에 실린 물건만 내릴 수 있다."""
+    _check_shift_open(stop.shift)
+    if _find_vehicle_id(cargo) != stop.shift.vehicle_id:
+        raise ValidationError(
+            {
+                "cargo": ValidationError(
+                    "다른 차에 실린 물건입니다.", code=ErrorCode.CARGO_ON_OTHER_VEHICLE
+                )
+            }
+        )
+    if CargoEvent.objects.filter(cargo=cargo, kind=CargoEventKind.DROPOFF).exists():
+        raise ValidationError(
+            {
+                "cargo": ValidationError(
+                    "이미 전부 인계한 물건입니다.", code=ErrorCode.CARGO_ALREADY_DROPPED
+                )
+            }
+        )
+    event = CargoEvent(
+        id=id,
+        created_by=user,
+        cargo=cargo,
+        stop=stop,
+        kind=kind,
+        lot_count=lot_count,
+        qty=qty,
+        recorded_at=recorded_at,
+    )
+    event.full_clean()
+    event.save(force_insert=True)
+    return event

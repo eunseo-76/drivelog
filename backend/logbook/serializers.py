@@ -2,8 +2,18 @@
 
 from rest_framework import serializers
 
-from logbook.models import ArriveSource, DepartSource, Run, Shift, Stop
-from masters.models import Place, Vehicle
+from masters.models import Customer, ItemType, Place, Process, Vehicle
+
+from .models import (
+    ArriveSource,
+    Cargo,
+    CargoEvent,
+    CargoEventKind,
+    DepartSource,
+    Run,
+    Shift,
+    Stop,
+)
 
 
 class ShiftSerializer(serializers.ModelSerializer):
@@ -46,6 +56,13 @@ class OwnShiftField(serializers.PrimaryKeyRelatedField):
 
     def get_queryset(self):
         return Shift.objects.filter(driver=self.context["request"].user)
+
+
+class OwnStopField(serializers.PrimaryKeyRelatedField):
+    """로그인 한 기사의 근무에 속한 정차만 고를 수 있는 필드."""
+
+    def get_queryset(self):
+        return Stop.objects.filter(shift__driver=self.context["request"].user)
 
 
 class StopSerializer(serializers.ModelSerializer):
@@ -93,3 +110,106 @@ class StopDepartInput(serializers.Serializer):
     depart_source = serializers.ChoiceField(
         choices=DepartSource.choices, default=DepartSource.BUTTON
     )
+
+
+class CargoEventSerializer(serializers.ModelSerializer):
+    """인수, 인계 기록. 응답용."""
+
+    class Meta:
+        model = CargoEvent
+        fields = ["id", "kind", "stop", "lot_count", "qty", "recorded_at", "version"]
+
+
+class CargoSerializer(serializers.ModelSerializer):
+    """물건. 실려 있는지, 남은 LOT, 인수 정보, 기록 목록을 함께 돌려준다."""
+
+    events = CargoEventSerializer(many=True, read_only=True)
+    loaded = serializers.SerializerMethodField()
+    remaining_lot = serializers.SerializerMethodField()
+    picked_up_at = serializers.SerializerMethodField()
+    picked_up_place = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Cargo
+        fields = [
+            "id",
+            "customer",
+            "requester",
+            "item_type",
+            "process",
+            "lot_count",
+            "qty",
+            "carts",
+            "destination",
+            "used_suggestion",
+            "memo",
+            "version",
+            "loaded",
+            "remaining_lot",
+            "picked_up_at",
+            "picked_up_place",
+            "events",
+        ]
+
+    def _pickup(self, cargo):
+        return next((e for e in cargo.events.all() if e.kind == CargoEventKind.PICKUP), None)
+
+    def get_loaded(self, cargo):
+        return not any(e.kind == CargoEventKind.DROPOFF for e in cargo.events.all())
+
+    def get_remaining_lot(self, cargo):
+        if cargo.lot_count is None:
+            return None
+        if not self.get_loaded(cargo):
+            return 0
+        partial = sum(
+            e.lot_count or 0 for e in cargo.events.all() if e.kind == CargoEventKind.PARTIAL_DROPOFF
+        )
+        return cargo.lot_count - partial
+
+    def get_picked_up_at(self, cargo):
+        pickup = self._pickup(cargo)
+        if pickup is None:
+            return None
+        return serializers.DateTimeField().to_representation(pickup.recorded_at)
+
+    def get_picked_up_place(self, cargo):
+        pickup = self._pickup(cargo)
+        return pickup.stop.place_id if pickup else None
+
+
+class CargoPickUpInput(serializers.Serializer):
+    """인수 요청. 물건과 인수 기록을 함께 받는다."""
+
+    id = serializers.UUIDField()
+    event_id = serializers.UUIDField()
+    stop = OwnStopField()
+    recorded_at = serializers.DateTimeField()
+    customer = serializers.PrimaryKeyRelatedField(queryset=Customer.objects.filter(active=True))
+    requester = serializers.PrimaryKeyRelatedField(
+        queryset=Place.objects.all(), allow_null=True, required=False
+    )
+    item_type = serializers.PrimaryKeyRelatedField(queryset=ItemType.objects.filter(active=True))
+    process = serializers.PrimaryKeyRelatedField(
+        queryset=Process.objects.filter(active=True), allow_null=True, required=False
+    )
+    lot_count = serializers.IntegerField(min_value=1, allow_null=True, required=False)
+    qty = serializers.IntegerField(min_value=1, allow_null=True, required=False)
+    carts = serializers.IntegerField(min_value=1, allow_null=True, required=False)
+    destination = serializers.PrimaryKeyRelatedField(
+        queryset=Place.objects.all(), allow_null=True, required=False
+    )
+    used_suggestion = serializers.BooleanField(default=False)
+    memo = serializers.CharField(max_length=200, allow_blank=True, required=False)
+
+
+class CargoDropOffInput(serializers.Serializer):
+    """인계 요청. 전부 또는 일부."""
+
+    id = serializers.UUIDField()
+    cargo = serializers.PrimaryKeyRelatedField(queryset=Cargo.objects.all())
+    stop = OwnStopField()
+    kind = serializers.ChoiceField(choices=[CargoEventKind.DROPOFF, CargoEventKind.PARTIAL_DROPOFF])
+    lot_count = serializers.IntegerField(min_value=1, allow_null=True, required=False)
+    qty = serializers.IntegerField(min_value=1, allow_null=True, required=False)
+    recorded_at = serializers.DateTimeField()
