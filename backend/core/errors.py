@@ -24,3 +24,4 @@ class ErrorCode(StrEnum):
     DEPART_IN_FUTURE = "depart_in_future"
     CARGO_ON_OTHER_VEHICLE = "cargo_on_other_vehicle"
     CARGO_ALREADY_DROPPED = "cargo_already_dropped"
+    ID_CONFLICT = "id_conflict"

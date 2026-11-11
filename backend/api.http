@@ -5,7 +5,8 @@
 @customer = 6e63d002-74ff-457a-a796-6eafc6751d4d
 @product = 79a4a7c7-16fe-4b99-a6fa-b0733f2da8cf
 @day = 2026-11-11
-@h = 08
+@h = 09
+@dropId = cf3a2c28-92f7-4de9-a458-0912fef0ece2
 
 ### 1. 로그인
 # @name login
@@ -135,7 +136,7 @@ Authorization: Token {{login.response.body.token}}
 Content-Type: application/json
 
 {
-    "id": "{{$guid}}",
+    "id": "{{dropId}}",
     "cargo": "{{cargo.response.body.id}}",
     "stop": "{{stopBase2.response.body.id}}",
     "kind": "dropoff",
@@ -160,6 +161,103 @@ Content-Type: application/json
 GET {{host}}/cargos/?shift={{shift.response.body.id}}
 Authorization: Token {{login.response.body.token}}
 
+### ── 재전송 시험 (1~14 다 보낸 뒤, 근무 종료 후에도 200이어야 함) ──
+
+### R1. 근무 시작 재전송 → 200
+POST {{host}}/shifts/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "id": "{{shift.response.body.id}}",
+    "vehicle": "{{vehicle}}",
+    "started_at": "{{day}}T{{h}}:00:00+09:00",
+    "start_km": 152500
+}
+
+### R2. 도착(TLB) 재전송 → 200
+POST {{host}}/stops/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "id": "{{stopTlb.response.body.id}}",
+    "shift": "{{shift.response.body.id}}",
+    "place": "{{tlb}}",
+    "arrive_source": "suggested",
+    "arrived_at": "{{day}}T{{h}}:25:00+09:00"
+}
+
+### R3. 출발(TLB) 같은 시각 → 200
+POST {{host}}/stops/{{stopTlb.response.body.id}}/depart/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "departed_at": "{{day}}T{{h}}:40:00+09:00"
+}
+
+### R4. 출발(TLB) 다른 시각 → 400 stop_already_departed
+POST {{host}}/stops/{{stopTlb.response.body.id}}/depart/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "departed_at": "{{day}}T{{h}}:41:00+09:00"
+}
+
+### R5. 인수 재전송 → 200
+POST {{host}}/cargos/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "id": "{{cargo.response.body.id}}",
+    "event_id": "{{$guid}}",
+    "stop": "{{stopTlb.response.body.id}}",
+    "recorded_at": "{{day}}T{{h}}:26:00+09:00",
+    "customer": "{{customer}}",
+    "requester": "{{tlb}}",
+    "item_type": "{{product}}",
+    "lot_count": 12,
+    "qty": 1200,
+    "carts": 2,
+    "destination": "{{base}}",
+    "used_suggestion": true
+}
+
+### R6. 전부 인계 재전송 → 200
+POST {{host}}/cargo-events/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "id": "{{dropId}}",
+    "cargo": "{{cargo.response.body.id}}",
+    "stop": "{{stopBase2.response.body.id}}",
+    "kind": "dropoff",
+    "recorded_at": "{{day}}T{{h}}:57:00+09:00"
+}
+
+### R7. 근무 종료 같은 시각 → 200
+POST {{host}}/shifts/{{shift.response.body.id}}/end/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "ended_at": "{{day}}T{{h}}:59:00+09:00",
+    "end_km": 152560
+}
+
+### R8. 근무 종료 다른 시각 → 400 shift_already_ended
+POST {{host}}/shifts/{{shift.response.body.id}}/end/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "ended_at": "{{day}}T{{h}}:58:00+09:00",
+    "end_km": 152560
+}
 
 ### ──────────────────
 
