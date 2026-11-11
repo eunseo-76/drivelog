@@ -63,3 +63,11 @@ def _conflict(exc):
         "message": "다른 기록과 충돌합니다. 새로고침한 뒤 다시 시도해 주세요.",
     }
     return Response({"errors": [error]}, status=status.HTTP_409_CONFLICT)
+
+
+class Conflict(exceptions.APIException):
+    """서버의 지금 상태와 부딪히는 요청(409).
+
+    DB 제약 위반은 핸들러가 409로 바꿈.
+    그 외, 다른 사용자가 만든 id로 재전송했을 때 등의 경우를 처리하기 위한 클래스
+    """

@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from core.errors import ErrorCode
+from core.exceptions import Conflict
 from logbook.models import (
     Cargo,
     CargoEvent,
@@ -34,8 +35,15 @@ def shift_type_for(started_at):
 @transaction.atomic
 def start_shift(*, user, id, vehicle, started_at, start_km):
     """근무를 시작한다. 근무 구분과 근무 날짜는 서버가 정한다."""
+
+    existing = _find_retry(Shift, id, user)
+
+    if existing is not None:
+        return existing, False
+
     if Shift.objects.filter(driver=user, ended_at__isnull=True).exists():
         raise ValidationError("이미 진행 중인 근무가 있습니다.", code=ErrorCode.OPEN_SHIFT_EXISTS)
+
     shift = Shift(
         id=id,
         driver=user,
@@ -48,7 +56,7 @@ def start_shift(*, user, id, vehicle, started_at, start_km):
     )
     shift.full_clean()
     shift.save(force_insert=True)
-    return shift
+    return shift, True
 
 
 def _close_open_stop_and_run(shift, closed_at):
@@ -84,10 +92,28 @@ def _find_vehicle_id(cargo):
     )
 
 
+def _find_retry(model, id, user):
+    """같은 사용자가 같은 id로 다시 보낸 요청이면 기존 기록을 돌려준다.
+
+    처음 보는 id면 None
+    다른 사용자가 만든 id면 409
+    삭제된 기록도 그대로 돌려준다.
+    """
+    existing = model.all_objects.filter(pk=id).first()
+    if existing is None:
+        return None
+    if existing.created_by_id != user.id:
+        raise Conflict("다른 사용자가 만든 id 입니다.", code=ErrorCode.ID_CONFLICT)
+    return existing
+
+
 @transaction.atomic
 def end_shift(*, shift, ended_at, end_km):
     """근무를 끝낸다. 진행 중인 정차, 회차는 근무 종료 시각으로 함께 닫는다."""
+
     if shift.ended_at is not None:
+        if shift.ended_at == ended_at:
+            return shift
         raise ValidationError("이미 종료된 근무입니다.", code=ErrorCode.SHIFT_ALREADY_ENDED)
     _close_open_stop_and_run(shift, ended_at)
     shift.ended_at = ended_at
@@ -101,8 +127,13 @@ def end_shift(*, shift, ended_at, end_km):
 @transaction.atomic
 def arrive(*, user, id, shift, place, arrive_source, arrived_at):
     """도착을 기록한다. 기지에 도착하면 진행 중인 회차를 닫는다."""
-    if shift.ended_at is not None:
-        raise ValidationError("이미 종료된 근무입니다.", code=ErrorCode.SHIFT_ALREADY_ENDED)
+
+    existing = _find_retry(Stop, id, user)
+    if existing is not None:
+        return existing, False
+
+    _check_shift_open(shift)
+
     if Stop.objects.filter(shift=shift, departed_at__isnull=True).exists():
         raise ValidationError(
             "출발하지 않은 정차가 있습니다. 먼저 출발을 기록해 주세요.",
@@ -128,13 +159,16 @@ def arrive(*, user, id, shift, place, arrive_source, arrived_at):
         open_run.version += 1
         open_run.full_clean()
         open_run.save()
-    return stop
+    return stop, True
 
 
 @transaction.atomic
 def depart(*, user, stop, departed_at, depart_source):
     """출발을 기록한다. 기지에서 출발하면 새 회차를 시작한다."""
+
     if stop.departed_at is not None:
+        if stop.departed_at == departed_at:
+            return stop
         raise ValidationError("이미 출발한 정차입니다.", code=ErrorCode.STOP_ALREADY_DEPARTED)
     if departed_at > timezone.now() + CLOCK_SKEW:
         raise ValidationError(
@@ -160,6 +194,11 @@ def depart(*, user, stop, departed_at, depart_source):
 @transaction.atomic
 def pick_up(*, user, id, event_id, stop, recorded_at, **cargo_fields):
     """인수한다. 물건과 인수 기록을 함께 만든다."""
+
+    existing = _find_retry(Cargo, id, user)
+    if existing is not None:
+        return existing, False
+
     _check_shift_open(stop.shift)
 
     cargo = Cargo(id=id, created_by=user, **cargo_fields)
@@ -176,12 +215,17 @@ def pick_up(*, user, id, event_id, stop, recorded_at, **cargo_fields):
     )
     event.full_clean()
     event.save(force_insert=True)
-    return cargo
+    return cargo, True
 
 
 @transaction.atomic
 def drop_off(*, user, id, cargo, stop, kind, recorded_at, lot_count=None, qty=None):
     """인계한다. 전부 or 일부. 같은 차에 실린 물건만 내릴 수 있다."""
+
+    existing = _find_retry(CargoEvent, id, user)
+    if existing is not None:
+        return existing, False
+
     _check_shift_open(stop.shift)
     if _find_vehicle_id(cargo) != stop.shift.vehicle_id:
         raise ValidationError(
@@ -211,4 +255,4 @@ def drop_off(*, user, id, cargo, stop, kind, recorded_at, lot_count=None, qty=No
     )
     event.full_clean()
     event.save(force_insert=True)
-    return event
+    return event, True

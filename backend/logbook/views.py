@@ -57,8 +57,11 @@ class ShiftViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
 
     def create(self, request):
         data = _validated(ShiftStartInput, request)
-        shift = services.start_shift(user=request.user, **data)
-        return Response(ShiftSerializer(shift).data, status=status.HTTP_201_CREATED)
+        shift, created = services.start_shift(user=request.user, **data)
+        return Response(
+            ShiftSerializer(shift).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
 
     @action(detail=True, methods=["post"])
     def end(self, request, pk=None):
@@ -79,8 +82,11 @@ class StopViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
 
     def create(self, request):
         data = _validated(StopArriveInput, request)
-        stop = services.arrive(user=request.user, **data)
-        return Response(StopSerializer(stop).data, status=status.HTTP_201_CREATED)
+        stop, created = services.arrive(user=request.user, **data)
+        return Response(
+            StopSerializer(stop).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
 
     @action(detail=True, methods=["post"])
     def depart(self, request, pk=None):
@@ -117,8 +123,11 @@ class CargoViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
 
     def create(self, request):
         data = _validated(CargoPickUpInput, request)
-        cargo = services.pick_up(user=request.user, **data)
-        return Response(CargoSerializer(cargo).data, status=status.HTTP_201_CREATED)
+        cargo, created = services.pick_up(user=request.user, **data)
+        return Response(
+            CargoSerializer(cargo).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
 
     @action(detail=False, methods=["get"])
     def loaded(self, request):
@@ -138,5 +147,8 @@ class CargoEventViewSet(viewsets.GenericViewSet):
 
     def create(self, request):
         data = _validated(CargoDropOffInput, request)
-        event = services.drop_off(user=request.user, **data)
-        return Response(CargoSerializer(event.cargo).data, status=status.HTTP_201_CREATED)
+        event, created = services.drop_off(user=request.user, **data)
+        return Response(
+            CargoSerializer(event.cargo).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
