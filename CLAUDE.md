@@ -23,6 +23,7 @@ Flutter + Django + 문서를 한 저장소에 둠.
 - 테이블 이름에 `tbl_`, `tb_`, `_table` 같은 말을 붙이지 않음
 - 영어 이름은 용어집을 따르기. 근무 shift, 회차 run, 정차 stop, 물건 cargo, 인수·인계 cargo_event 등
 - 앱(폴더)은 기능별로 나누기: `accounts`(사용자·권한), `masters`(마스터 데이터), `runs`(운행 기록), `audit`(이력) 등
+- 찾는 함수는 queries.py, 이름은 find_로
 
 ### 모든 모델
 - 공통 부모 모델 `BaseModel`을 상속: `id`(UUID), `created_at`, `updated_at`.
