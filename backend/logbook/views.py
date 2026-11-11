@@ -1,13 +1,21 @@
 """운행 기록 API."""
 
+from django.db.models import Prefetch
+from django.shortcuts import get_object_or_404
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import DjangoModelPermissions
 from rest_framework.response import Response
 
+from logbook import queries
+from masters.models import Vehicle
+
 from . import services
-from .models import Run, Shift, Stop
+from .models import CargoEvent, Run, Shift, Stop
 from .serializers import (
+    CargoDropOffInput,
+    CargoPickUpInput,
+    CargoSerializer,
     RunSerializer,
     ShiftEndInput,
     ShiftSerializer,
@@ -29,6 +37,13 @@ def _filter_by_shift(queryset, request):
     """주소에 ?shift=근무id가 있으면 그 근무의 것만 남긴다."""
     shift_id = request.query_params.get("shift")
     return queryset.filter(shift_id=shift_id) if shift_id else queryset
+
+
+def _with_events(cargos):
+    """물건 응답에 필요한 기록을 미리 한 번에 가져온다."""
+    return cargos.prefetch_related(
+        Prefetch("events", queryset=CargoEvent.objects.select_related("stop"))
+    )
 
 
 class ShiftViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
@@ -83,3 +98,45 @@ class RunViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gene
     def get_queryset(self):
         runs = Run.objects.filter(shift__driver=self.request.user)
         return _filter_by_shift(runs, self.request)
+
+
+class CargoViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    """물건. 인수하고, 내 물건과 차에 실린 물건을 본다."""
+
+    serializer_class = CargoSerializer
+    permission_classes = [DjangoModelPermissions]
+
+    def get_queryset(self):
+        shift_id = self.request.query_params.get("shift")
+        if shift_id:
+            shift = get_object_or_404(Shift, pk=shift_id, driver=self.request.user)
+            cargos = queries.find_shift_cargos(shift)
+        else:
+            cargos = queries.find_driver_cargos(self.request.user)
+        return _with_events(cargos)
+
+    def create(self, request):
+        data = _validated(CargoPickUpInput, request)
+        cargo = services.pick_up(user=request.user, **data)
+        return Response(CargoSerializer(cargo).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=["get"])
+    def loaded(self, request):
+        vehicle = get_object_or_404(Vehicle, pk=request.query_params.get("vehicle"))
+        cargos = _with_events(queries.find_loaded_cargos(vehicle))
+        return Response(CargoSerializer(cargos, many=True).data)
+
+
+class CargoEventViewSet(viewsets.GenericViewSet):
+    """인계. 응답으로 인계 후의 물건 상태를 돌려준다."""
+
+    serializer_class = CargoSerializer
+    permission_classes = [DjangoModelPermissions]
+
+    def get_queryset(self):
+        return CargoEvent.objects.filter(stop__shift__driver=self.request.user)
+
+    def create(self, request):
+        data = _validated(CargoDropOffInput, request)
+        event = services.drop_off(user=request.user, **data)
+        return Response(CargoSerializer(event.cargo).data, status=status.HTTP_201_CREATED)

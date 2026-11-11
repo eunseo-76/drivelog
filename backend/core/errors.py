@@ -22,3 +22,5 @@ class ErrorCode(StrEnum):
     OPEN_STOP_EXISTS = "open_stop_exists"
     STOP_ALREADY_DEPARTED = "stop_already_departed"
     DEPART_IN_FUTURE = "depart_in_future"
+    CARGO_ON_OTHER_VEHICLE = "cargo_on_other_vehicle"
+    CARGO_ALREADY_DROPPED = "cargo_already_dropped"

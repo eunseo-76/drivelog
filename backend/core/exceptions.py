@@ -18,6 +18,7 @@ CONSTRAINT_CODES = {
     "shifts_one_open_per_vehicle": ErrorCode.OPEN_SHIFT_EXISTS,
     "shifts_one_open_per_driver": ErrorCode.OPEN_SHIFT_EXISTS,
     "stops_one_open_per_shift": ErrorCode.OPEN_STOP_EXISTS,
+    "cargo_events_one_dropoff_per_cargo": ErrorCode.CARGO_ALREADY_DROPPED,
 }
 
 

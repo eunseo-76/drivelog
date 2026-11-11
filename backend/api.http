@@ -2,7 +2,9 @@
 @vehicle = 434b8fbc-d2cf-4459-9281-d6d7377c8a5a
 @base = b6af0f0d-6cb6-4f62-a256-5d6fb0daa2c6
 @tlb = 292700a2-7edb-46f9-a0ad-517384fba359
-@day = 2026-11-08
+@customer = 6e63d002-74ff-457a-a796-6eafc6751d4d
+@product = 79a4a7c7-16fe-4b99-a6fa-b0733f2da8cf
+@day = 2026-11-11
 @h = 08
 
 ### 1. 로그인
@@ -39,7 +41,7 @@ Content-Type: application/json
     "shift": "{{shift.response.body.id}}",
     "place": "{{base}}",
     "arrive_source": "manual",
-    "arrived_at": "{{day}}T{{h}}:00:00+09:00"
+    "arrived_at": "{{day}}T{{h}}:01:00+09:00"
 }
 
 ### 4. 출발: 기지 (회차 시작)
@@ -65,17 +67,38 @@ Content-Type: application/json
     "arrived_at": "{{day}}T{{h}}:25:00+09:00"
 }
 
-### 6. 출발: TLB
+### 6. 인수: TLB에서 베이킹 12 LOT
+# @name cargo
+POST {{host}}/cargos/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "id": "{{$guid}}",
+    "event_id": "{{$guid}}",
+    "stop": "{{stopTlb.response.body.id}}",
+    "recorded_at": "{{day}}T{{h}}:26:00+09:00",
+    "customer": "{{customer}}",
+    "requester": "{{tlb}}",
+    "item_type": "{{product}}",
+    "lot_count": 12,
+    "qty": 1200,
+    "carts": 2,
+    "destination": "{{base}}",
+    "used_suggestion": true
+}
+
+### 7. 출발: TLB
 POST {{host}}/stops/{{stopTlb.response.body.id}}/depart/
 Authorization: Token {{login.response.body.token}}
 Content-Type: application/json
 
 {
-    "departed_at": "{{day}}T{{h}}:40:00+09:00",
-    "depart_source": "manual"
+    "departed_at": "{{day}}T{{h}}:40:00+09:00"
 }
 
-### 7. 도착: 기지 (회차 끝)
+### 8. 도착: 기지 (회차 끝)
+# @name stopBase2
 POST {{host}}/stops/
 Authorization: Token {{login.response.body.token}}
 Content-Type: application/json
@@ -88,11 +111,42 @@ Content-Type: application/json
     "arrived_at": "{{day}}T{{h}}:55:00+09:00"
 }
 
-### 8. 이 근무의 회차
-GET {{host}}/runs/?shift={{shift.response.body.id}}
+### 9. 이 차에 실린 물건
+GET {{host}}/cargos/loaded/?vehicle={{vehicle}}
 Authorization: Token {{login.response.body.token}}
 
-### 9. 근무 종료
+### 10. 일부 인계: 4 LOT
+POST {{host}}/cargo-events/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "id": "{{$guid}}",
+    "cargo": "{{cargo.response.body.id}}",
+    "stop": "{{stopBase2.response.body.id}}",
+    "kind": "partial_dropoff",
+    "lot_count": 4,
+    "recorded_at": "{{day}}T{{h}}:56:00+09:00"
+}
+
+### 11. 전부 인계
+POST {{host}}/cargo-events/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "id": "{{$guid}}",
+    "cargo": "{{cargo.response.body.id}}",
+    "stop": "{{stopBase2.response.body.id}}",
+    "kind": "dropoff",
+    "recorded_at": "{{day}}T{{h}}:57:00+09:00"
+}
+
+### 12. 이 차에 실린 물건 (비어 있어야 함)
+GET {{host}}/cargos/loaded/?vehicle={{vehicle}}
+Authorization: Token {{login.response.body.token}}
+
+### 13. 근무 종료
 POST {{host}}/shifts/{{shift.response.body.id}}/end/
 Authorization: Token {{login.response.body.token}}
 Content-Type: application/json
@@ -102,21 +156,21 @@ Content-Type: application/json
     "end_km": 152560
 }
 
-### 10. 이 근무의 정차
-GET {{host}}/stops/?shift={{shift.response.body.id}}
+### 14. 이 근무의 물건
+GET {{host}}/cargos/?shift={{shift.response.body.id}}
 Authorization: Token {{login.response.body.token}}
 
 
 ### ──────────────────
 
+### 이 근무의 회차
+GET {{host}}/runs/?shift={{shift.response.body.id}}
+Authorization: Token {{login.response.body.token}}
+
+### 이 근무의 정차
+GET {{host}}/stops/?shift={{shift.response.body.id}}
+Authorization: Token {{login.response.body.token}}
+
 ### 내 근무 목록
 GET {{host}}/shifts/
-Authorization: Token {{login.response.body.token}}
-
-### 거래처 목록
-GET {{host}}/places/
-Authorization: Token {{login.response.body.token}}
-
-### 이 기기 로그아웃
-POST {{host}}/auth/logout/
 Authorization: Token {{login.response.body.token}}
