@@ -51,6 +51,14 @@ class ShiftEndInput(serializers.Serializer):
     end_km = serializers.IntegerField(min_value=0)
 
 
+class ShiftEditInput(serializers.Serializer):
+    """근무 수정. km만 고친다."""
+
+    version = serializers.IntegerField()
+    start_km = serializers.IntegerField(required=False)
+    end_km = serializers.IntegerField(required=False)
+
+
 class OwnShiftField(serializers.PrimaryKeyRelatedField):
     """로그인 한 기사의 근무만 고를 수 있는 필드."""
 
@@ -110,6 +118,15 @@ class StopDepartInput(serializers.Serializer):
     depart_source = serializers.ChoiceField(
         choices=DepartSource.choices, default=DepartSource.BUTTON
     )
+
+
+class StopEditInput(serializers.Serializer):
+    """정차 수정. 고칠 칸만 보낸다. 근무는 못 바꾼다."""
+
+    version = serializers.IntegerField()
+    place = serializers.PrimaryKeyRelatedField(queryset=Place.objects.all(), required=False)
+    arrived_at = serializers.DateTimeField(required=False)
+    departed_at = serializers.DateTimeField(required=False)
 
 
 class CargoEventSerializer(serializers.ModelSerializer):
@@ -203,6 +220,19 @@ class CargoPickUpInput(serializers.Serializer):
     memo = serializers.CharField(max_length=200, allow_blank=True, required=False)
 
 
+class CargoPickUpEditInput(serializers.Serializer):
+    """인수 수정. 고칠 물건 칸만 보낸다. 인수 시각·정차는 못 바꾼다."""
+
+    version = serializers.IntegerField()
+    customer = serializers.PrimaryKeyRelatedField(queryset=Customer.objects.all(), required=False)
+    requester = serializers.PrimaryKeyRelatedField(queryset=Place.objects.all(), required=False)
+    item_type = serializers.PrimaryKeyRelatedField(queryset=ItemType.objects.all(), required=False)
+    lot_count = serializers.IntegerField(required=False, allow_null=True)
+    qty = serializers.IntegerField(required=False, allow_null=True)
+    carts = serializers.IntegerField(required=False, allow_null=True)
+    destination = serializers.PrimaryKeyRelatedField(queryset=Place.objects.all(), required=False)
+
+
 class CargoDropOffInput(serializers.Serializer):
     """인계 요청. 전부 또는 일부."""
 
@@ -213,3 +243,18 @@ class CargoDropOffInput(serializers.Serializer):
     lot_count = serializers.IntegerField(min_value=1, allow_null=True, required=False)
     qty = serializers.IntegerField(min_value=1, allow_null=True, required=False)
     recorded_at = serializers.DateTimeField()
+
+
+class CargoDropOffEditInput(serializers.Serializer):
+    """인계 수정. 고칠 칸만 보낸다. 종류, 물건, 정차는 못 바꾸고, 지우고 다시 입력한다."""
+
+    version = serializers.IntegerField()
+    lot_count = serializers.IntegerField(required=False, allow_null=True)
+    qty = serializers.IntegerField(required=False, allow_null=True)
+    recorded_at = serializers.DateTimeField(required=False)
+
+
+class VersionInput(serializers.Serializer):
+    """삭제 요청 주소의 ?version. 앱이 본 verion."""
+
+    version = serializers.IntegerField()

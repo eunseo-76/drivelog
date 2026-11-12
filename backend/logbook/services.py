@@ -9,6 +9,7 @@ from django.utils import timezone
 from core.errors import ErrorCode
 from core.exceptions import Conflict
 from logbook.models import (
+    ArriveSource,
     Cargo,
     CargoEvent,
     CargoEventKind,
@@ -107,6 +108,39 @@ def _find_retry(model, id, user):
     return existing
 
 
+def _check_editable(record):
+    """기사가 지금 고칠 수 있는 기록인지 확인한다. (수정 가능 시점 정해지면 넣기. 지금은 제한 없음)"""
+
+
+def _check_version(record, version):
+    """앱이 본 version과 서버의 version이 다르면 409. 그 사이에 다른 곳에서 고친 것임."""
+
+    if record.version != version:
+        raise Conflict(
+            "다른 곳에서 고친 기록 입니다. 다시 불러와 주세요.",
+            code=ErrorCode.VERSION_CONFLICT,
+        )
+
+
+def _apply_edit(record, *, version, **changes):
+    """기록을 고친다. version 확인 → 값 바꾸기 → version + 1 → 검증 → 저장."""
+    _check_editable(record)
+    _check_version(record, version)
+    for field, value in changes.items():
+        setattr(record, field, value)
+    record.version += 1
+    record.full_clean()
+    record.save()
+    return record
+
+
+def _apply_delete(record, *, user, version):
+    """기록을 지운다(soft delete). 이력에 남긴다."""
+    _check_editable(record)
+    _check_version(record, version)
+    record.soft_delete(user)
+
+
 @transaction.atomic
 def end_shift(*, shift, ended_at, end_km):
     """근무를 끝낸다. 진행 중인 정차, 회차는 근무 종료 시각으로 함께 닫는다."""
@@ -122,6 +156,21 @@ def end_shift(*, shift, ended_at, end_km):
     shift.full_clean()
     shift.save()
     return shift
+
+
+@transaction.atomic
+def edit_shift(*, shift, version, **changes):
+    """근무의 km를 고친다. 시작·종료 시각은 아직 못 고친다(회차 재계산과 함께 나중에)."""
+    if "end_km" in changes and shift.ended_at is None:
+        raise ValidationError(
+            {
+                "end_km": ValidationError(
+                    "아직 끝나지 않은 근무입니다. 근무 종료로 기록해 주세요.",
+                    code=ErrorCode.SHIFT_NOT_ENDED,
+                )
+            }
+        )
+    return _apply_edit(shift, version=version, **changes)
 
 
 @transaction.atomic
@@ -191,6 +240,82 @@ def depart(*, user, stop, departed_at, depart_source):
     return stop
 
 
+def _is_base(place):
+    """기지인지. 장소를 아직 안 고른 정차(None)는 기지가 아니다."""
+    return place is not None and place.is_base
+
+
+def _sync_run_times(stop, old_arrived_at, old_departed_at):
+    """기지 정차의 시각을 고치면, 그 시각에 시작/끝난 회차도 같이 맞춘다."""
+
+    if not _is_base(stop.place):
+        return
+    if stop.departed_at != old_departed_at:
+        run = Run.objects.filter(shift=stop.shift, started_at=old_departed_at).first()
+        if run is not None:
+            run.started_at = stop.departed_at
+            run.version += 1
+            run.full_clean()
+            run.save()
+    if stop.arrived_at != old_arrived_at:
+        run = Run.objects.filter(shift=stop.shift, ended_at=old_arrived_at).first()
+        if run is not None:
+            run.ended_at = stop.arrived_at
+            run.version += 1
+            run.full_clean()
+            run.save()
+
+
+@transaction.atomic
+def edit_stop(*, stop, version, **changes):
+    """정차의 장소, 도착/출발 시각을 고친다. 고친 시각은 todo"""
+    if "place" in changes and _is_base(changes["place"]) != _is_base(stop.place):
+        raise ValidationError(
+            {
+                "place": ValidationError(
+                    "기지와 다른 장소 사이로는 바꿀 수 없습니다.",
+                    code=ErrorCode.BASE_CHANGE_NOT_ALLOWED,
+                )
+            }
+        )
+    if "departed_at" in changes:
+        if stop.departed_at is None:
+            raise ValidationError(
+                {
+                    "departed_at": ValidationError(
+                        "아직 출발하지 않은 정차입니다. 출발 버튼으로 기록해 주세요.",
+                        code=ErrorCode.STOP_NOT_DEPARTED,
+                    )
+                }
+            )
+        changes["depart_source"] = DepartSource.MANUAL
+
+    if "arrived_at" in changes:
+        changes["arrive_source"] = ArriveSource.MANUAL
+
+    old_arrived_at, old_departed_at = stop.arrived_at, stop.departed_at
+    stop = _apply_edit(stop, version=version, **changes)
+    _sync_run_times(stop, old_arrived_at, old_departed_at)
+
+    return stop
+
+
+@transaction.atomic
+def delete_stop(*, user, stop, version):
+    """정차를 지운다. 기지 정차나 인수·인계 기록이 있는 정차는 막는다."""
+
+    if _is_base(stop.place):
+        raise ValidationError(
+            "기지 정차는 지울 수 없습니다.", code=ErrorCode.BASE_CHANGE_NOT_ALLOWED
+        )
+    if CargoEvent.objects.filter(stop=stop).exists():
+        raise ValidationError(
+            "인수·인계 기록이 있는 정차입니다. 그 기록을 먼저 지워 주세요.",
+            code=ErrorCode.STOP_HAS_CARGO_EVENTS,
+        )
+    _apply_delete(stop, user=user, version=version)
+
+
 @transaction.atomic
 def pick_up(*, user, id, event_id, stop, recorded_at, **cargo_fields):
     """인수한다. 물건과 인수 기록을 함께 만든다."""
@@ -216,6 +341,20 @@ def pick_up(*, user, id, event_id, stop, recorded_at, **cargo_fields):
     event.full_clean()
     event.save(force_insert=True)
     return cargo, True
+
+
+@transaction.atomic
+def edit_pick_up(*, cargo, version, **changes):
+    """인수 때 넣은 물건의 칸을 고친다."""
+    return _apply_edit(cargo, version=version, **changes)
+
+
+@transaction.atomic
+def delete_pick_up(*, user, cargo, version):
+    """물건을 지운다. 그 물건의 인수, 인계 기록도 함께 지운다(없던 물건)."""
+    _apply_delete(cargo, user=user, version=version)
+    for event in CargoEvent.objects.filter(cargo=cargo):
+        event.soft_delete(user)
 
 
 @transaction.atomic
@@ -256,3 +395,17 @@ def drop_off(*, user, id, cargo, stop, kind, recorded_at, lot_count=None, qty=No
     event.full_clean()
     event.save(force_insert=True)
     return event, True
+
+
+@transaction.atomic
+def edit_drop_off(*, event, version, **changes):
+    """인계 기록의 수량, 시각을 고친다."""
+
+    return _apply_edit(event, version=version, **changes)
+
+
+@transaction.atomic
+def delete_drop_off(*, user, event, version):
+    """인계 기록을 지운다. 전부 인계를 지우면 그 물건은 다시 '실린 물건'이 된다."""
+
+    _apply_delete(event, user=user, version=version)

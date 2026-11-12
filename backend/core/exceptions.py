@@ -71,3 +71,7 @@ class Conflict(exceptions.APIException):
     DB 제약 위반은 핸들러가 409로 바꿈.
     그 외, 다른 사용자가 만든 id로 재전송했을 때 등의 경우를 처리하기 위한 클래스
     """
+
+    status_code = 409
+    default_detail = "요청이 현재 데이터와 충돌합니다."
+    default_code = ErrorCode.CONFLICT

@@ -4,31 +4,43 @@ from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import DjangoModelPermissions
 from rest_framework.response import Response
 
 from logbook import queries
 from masters.models import Vehicle
 
 from . import services
-from .models import CargoEvent, Run, Shift, Stop
+from .models import Cargo, CargoEvent, CargoEventKind, Run, Shift, Stop
+from .permissions import LogbookPermissions
 from .serializers import (
+    CargoDropOffEditInput,
     CargoDropOffInput,
+    CargoPickUpEditInput,
     CargoPickUpInput,
     CargoSerializer,
     RunSerializer,
+    ShiftEditInput,
     ShiftEndInput,
     ShiftSerializer,
     ShiftStartInput,
     StopArriveInput,
     StopDepartInput,
+    StopEditInput,
     StopSerializer,
+    VersionInput,
 )
 
 
 def _validated(input_class, request):
     """요청 본문을 받는 포맷으로 검사하고 값을 돌려준다."""
     serializer = input_class(data=request.data, context={"request": request})
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data
+
+
+def _validated_query(input_class, request):
+    """주소의 ?이름=값을 검사하고 돌려준다. 본문 없는 DELETE 요청용."""
+    serializer = input_class(data=request.query_params)
     serializer.is_valid(raise_exception=True)
     return serializer.validated_data
 
@@ -50,7 +62,7 @@ class ShiftViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
     """근무. 자기 근무만 보고, 시작·종료한다."""
 
     serializer_class = ShiftSerializer
-    permission_classes = [DjangoModelPermissions]
+    permission_classes = [LogbookPermissions]
 
     def get_queryset(self):
         return Shift.objects.filter(driver=self.request.user).select_related("vehicle")
@@ -69,12 +81,17 @@ class ShiftViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
         shift = services.end_shift(shift=self.get_object(), **data)
         return Response(ShiftSerializer(shift).data)
 
+    def partial_update(self, request, pk=None):
+        data = _validated(ShiftEditInput, request)
+        shift = services.edit_shift(shift=self.get_object(), **data)
+        return Response(ShiftSerializer(shift).data)
+
 
 class StopViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     """정차. 자기 근무의 정차만 보고, 도착/출발한다."""
 
     serializer_class = StopSerializer
-    permission_classes = [DjangoModelPermissions]
+    permission_classes = [LogbookPermissions]
 
     def get_queryset(self):
         stops = Stop.objects.filter(shift__driver=self.request.user)
@@ -94,12 +111,22 @@ class StopViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         stop = services.depart(user=request.user, stop=self.get_object(), **data)
         return Response(StopSerializer(stop).data)
 
+    def partial_update(self, request, pk=None):
+        data = _validated(StopEditInput, request)
+        stop = services.edit_stop(stop=self.get_object(), **data)
+        return Response(StopSerializer(stop).data)
+
+    def destroy(self, request, pk=None):
+        version = _validated_query(VersionInput, request)["version"]
+        services.delete_stop(user=request.user, stop=self.get_object(), version=version)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 class RunViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     """회차. 읽기만. 서버가 도착, 출발을 보고 만든다."""
 
     serializer_class = RunSerializer
-    permission_classes = [DjangoModelPermissions]
+    permission_classes = [LogbookPermissions]
 
     def get_queryset(self):
         runs = Run.objects.filter(shift__driver=self.request.user)
@@ -110,7 +137,7 @@ class CargoViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
     """물건. 인수하고, 내 물건과 차에 실린 물건을 본다."""
 
     serializer_class = CargoSerializer
-    permission_classes = [DjangoModelPermissions]
+    permission_classes = [LogbookPermissions]
 
     def get_queryset(self):
         shift_id = self.request.query_params.get("shift")
@@ -135,15 +162,32 @@ class CargoViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
         cargos = _with_events(queries.find_loaded_cargos(vehicle))
         return Response(CargoSerializer(cargos, many=True).data)
 
+    def _own_cargo(self):
+        """고치기·지우기는 내가 인수한 물건만. 다른 기사가 실은 물건을 인계만 했다면 못 고친다."""
+        return get_object_or_404(Cargo, pk=self.kwargs["pk"], created_by=self.request.user)
+
+    def partial_update(self, request, pk=None):
+        data = _validated(CargoPickUpEditInput, request)
+        cargo = services.edit_pick_up(cargo=self._own_cargo(), **data)
+        return Response(CargoSerializer(cargo).data)
+
+    def destroy(self, request, pk=None):
+        version = _validated_query(VersionInput, request)["version"]
+        services.delete_pick_up(user=request.user, cargo=self._own_cargo(), version=version)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 class CargoEventViewSet(viewsets.GenericViewSet):
     """인계. 응답으로 인계 후의 물건 상태를 돌려준다."""
 
     serializer_class = CargoSerializer
-    permission_classes = [DjangoModelPermissions]
+    permission_classes = [LogbookPermissions]
 
     def get_queryset(self):
-        return CargoEvent.objects.filter(stop__shift__driver=self.request.user)
+        return CargoEvent.objects.filter(
+            stop__shift__driver=self.request.user,
+            kind__in=[CargoEventKind.DROPOFF, CargoEventKind.PARTIAL_DROPOFF],
+        )
 
     def create(self, request):
         data = _validated(CargoDropOffInput, request)
@@ -152,3 +196,13 @@ class CargoEventViewSet(viewsets.GenericViewSet):
             CargoSerializer(event.cargo).data,
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
+
+    def partial_update(self, request, pk=None):
+        data = _validated(CargoDropOffEditInput, request)
+        event = services.edit_drop_off(event=self.get_object(), **data)
+        return Response(CargoSerializer(event.cargo).data)
+
+    def destroy(self, request, pk=None):
+        version = _validated_query(VersionInput, request)["version"]
+        services.delete_drop_off(user=request.user, event=self.get_object(), version=version)
+        return Response(status=status.HTTP_204_NO_CONTENT)
