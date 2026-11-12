@@ -4,8 +4,8 @@
 @tlb = 292700a2-7edb-46f9-a0ad-517384fba359
 @customer = 6e63d002-74ff-457a-a796-6eafc6751d4d
 @product = 79a4a7c7-16fe-4b99-a6fa-b0733f2da8cf
-@day = 2026-11-11
-@h = 09
+@day = 2026-11-12
+@h = 08
 @dropId = cf3a2c28-92f7-4de9-a458-0912fef0ece2
 
 ### 1. 로그인
@@ -161,7 +161,7 @@ Content-Type: application/json
 GET {{host}}/cargos/?shift={{shift.response.body.id}}
 Authorization: Token {{login.response.body.token}}
 
-### ── 재전송 시험 (1~14 다 보낸 뒤, 근무 종료 후에도 200이어야 함) ──
+### ── 재전송 테스트 (1~14 다 보낸 뒤, 근무 종료 후에도 200이어야 함) ──
 
 ### R1. 근무 시작 재전송 → 200
 POST {{host}}/shifts/
@@ -258,6 +258,102 @@ Content-Type: application/json
     "ended_at": "{{day}}T{{h}}:58:00+09:00",
     "end_km": 152560
 }
+
+### ── 수정·삭제 시험 (1~14, R1~R8 다음) ──
+
+### E1. 근무 종료 km 수정 → 200, version 3
+PATCH {{host}}/shifts/{{shift.response.body.id}}/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "version": 2,
+    "end_km": 152570
+}
+
+### E2. 옛 version으로 다시 → 409 version_conflict
+PATCH {{host}}/shifts/{{shift.response.body.id}}/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "version": 2,
+    "end_km": 152580
+}
+
+### E3. TLB 도착 시각 수정 → 200, arrive_source manual
+PATCH {{host}}/stops/{{stopTlb.response.body.id}}/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "version": 2,
+    "arrived_at": "{{day}}T{{h}}:24:00+09:00"
+}
+
+### E4. TLB 장소를 기지로 → 400 base_change_not_allowed
+PATCH {{host}}/stops/{{stopTlb.response.body.id}}/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "version": 3,
+    "place": "{{base}}"
+}
+
+### E5. 기지 출발 시각 09:10 → 09:12 → 200
+PATCH {{host}}/stops/{{stopBase.response.body.id}}/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "version": 2,
+    "departed_at": "{{day}}T{{h}}:12:00+09:00"
+}
+
+### E6. 회차 시작이 09:12인지
+GET {{host}}/runs/?shift={{shift.response.body.id}}
+Authorization: Token {{login.response.body.token}}
+
+### E7. 물건 LOT 12 → 3 → 400 partial_exceeds_lot
+PATCH {{host}}/cargos/{{cargo.response.body.id}}/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "version": 1,
+    "lot_count": 3
+}
+
+### E8. 물건 LOT 12 → 10 → 200
+PATCH {{host}}/cargos/{{cargo.response.body.id}}/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{
+    "version": 1,
+    "lot_count": 10
+}
+
+### E9. 전부 인계 삭제 → 204 (그 뒤 9번을 보내면 물건이 다시 보임)
+DELETE {{host}}/cargo-events/{{dropId}}/?version=1
+Authorization: Token {{login.response.body.token}}
+
+### E10. TLB 정차 삭제 → 400 stop_has_cargo_events
+DELETE {{host}}/stops/{{stopTlb.response.body.id}}/?version=3
+Authorization: Token {{login.response.body.token}}
+
+### E11-1. 물건 삭제 → 204 (인수·인계 기록 함께)
+DELETE {{host}}/cargos/{{cargo.response.body.id}}/?version=2
+Authorization: Token {{login.response.body.token}}
+
+### E11-2. 이제 TLB 정차 삭제 → 204
+DELETE {{host}}/stops/{{stopTlb.response.body.id}}/?version=3
+Authorization: Token {{login.response.body.token}}
+
+### E12. 기지 정차 삭제 → 400 base_change_not_allowed
+DELETE {{host}}/stops/{{stopBase.response.body.id}}/?version=3
+Authorization: Token {{login.response.body.token}}
 
 ### ──────────────────
 

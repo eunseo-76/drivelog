@@ -336,6 +336,7 @@ class Cargo(RecordModel):
         if self.item_type_id is not None:
             self._check_product_fields(errors)
         self._check_active_places(errors)
+        self._check_lot_covers_dropped(errors)
         if errors:
             raise ValidationError(errors)
 
@@ -372,6 +373,23 @@ class Cargo(RecordModel):
                 errors[field] = ValidationError(
                     "사용 중지된 거래처입니다.", code=ErrorCode.INACTIVE_PLACE
                 )
+
+    def _check_lot_covers_dropped(self, errors):
+        """LOT 수를 줄여도, 이미 일부 인계한 합보다 작아지면 안 된다."""
+
+        if self._state.adding or self.lot_count is None:
+            return
+        done = (
+            CargoEvent.objects.filter(
+                cargo_id=self.pk, kind=CargoEventKind.PARTIAL_DROPOFF
+            ).aggregate(total=Sum("lot_count"))["total"]
+            or 0
+        )
+        if self.lot_count < done:
+            errors["lot_count"] = ValidationError(
+                f"이미 {done} LOT을 일부 인계했습니다.",
+                code=ErrorCode.PARTIAL_EXCEEDS_LOT,
+            )
 
 
 class CargoEventKind(models.TextChoices):

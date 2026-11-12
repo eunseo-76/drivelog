@@ -25,3 +25,8 @@ class ErrorCode(StrEnum):
     CARGO_ON_OTHER_VEHICLE = "cargo_on_other_vehicle"
     CARGO_ALREADY_DROPPED = "cargo_already_dropped"
     ID_CONFLICT = "id_conflict"
+    VERSION_CONFLICT = "version_conflict"
+    BASE_CHANGE_NOT_ALLOWED = "base_change_not_allowed"
+    STOP_HAS_CARGO_EVENTS = "stop_has_cargo_events"
+    STOP_NOT_DEPARTED = "stop_not_departed"
+    SHIFT_NOT_ENDED = "shift_not_ended"
