@@ -1,9 +1,10 @@
 import 'package:dio/dio.dart';
-import 'package:drivelog/features/auth/auth_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/api/api_client.dart';
+import 'features/auth/account_store.dart';
+import 'features/auth/auth_models.dart';
 
 void main() {
   runApp(const ProviderScope(child: DrivelogApp()));
@@ -18,7 +19,7 @@ class DrivelogApp extends StatelessWidget {
   }
 }
 
-// TODO: 임시. 서버 연결 확인용. 로그인 화면을 만들면 지운다. 계정을 넣은 채로 커밋하지 않는다.
+/// TODO: 임시. 서버 연결 확인용. 로그인 화면을 만들면 지운다. 계정을 넣은 채로 커밋하지 않는다.
 const _testUsername = '';
 const _testPassword = '';
 
@@ -30,9 +31,19 @@ class LoginTestPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('서버 연결 시험')),
       body: Center(
-        child: FilledButton(
-          onPressed: () => _login(context, ref),
-          child: const Text('로그인 보내기'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FilledButton(
+              onPressed: () => _login(context, ref),
+              child: const Text('로그인 보내기'),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton(
+              onPressed: () => _showSaved(context, ref),
+              child: const Text('저장된 계정 보기'),
+            ),
+          ],
         ),
       ),
     );
@@ -49,8 +60,11 @@ class LoginTestPage extends ConsumerWidget {
       final result = LoginResult.fromJson(
         response.data as Map<String, dynamic>,
       );
-      debugPrint('로그인 성공: ${result.user.name}, 토큰 만료 ${result.expiry}');
-      message = '성공: ${result.user.name}';
+      await ref
+          .read(accountStoreProvider)
+          .save(SavedAccount(user: result.user, token: result.token));
+      debugPrint('로그인 성공, 저장함: ${result.user.name}');
+      message = '성공, 저장함: ${result.user.name}';
     } on DioException catch (e) {
       debugPrint('로그인 실패: ${e.response?.statusCode} ${e.response?.data}');
       message = '실패: ${e.response?.statusCode ?? e.type}';
@@ -58,5 +72,15 @@ class LoginTestPage extends ConsumerWidget {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _showSaved(BuildContext context, WidgetRef ref) async {
+    final accounts = await ref.read(accountStoreProvider).readAll();
+    final names = accounts.map((a) => a.user.name).join(', ');
+    debugPrint('저장된 계정 ${accounts.length}개: $names');
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('저장된 계정 ${accounts.length}개: $names')),
+    );
   }
 }

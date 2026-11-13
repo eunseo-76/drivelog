@@ -1,5 +1,4 @@
 /// 로그인 한 사용자
-
 class User {
   const User({
     required this.id,
@@ -24,6 +23,14 @@ class User {
       permissions: List<String>.from(json['permissions'] as List),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'username': username,
+    'name': name,
+    'groups': groups,
+    'permissions': permissions,
+  };
 }
 
 /// 로그인 응답. 토큰은 기기/계정마다 하나.
@@ -45,4 +52,21 @@ class LoginResult {
       user: User.fromJson(json['user'] as Map<String, dynamic>),
     );
   }
+}
+
+/// 이 폰에 로그인 해 둔 계정. 여러 개를 저장해 두고 PIN으로 바꿔 씀
+class SavedAccount {
+  const SavedAccount({required this.user, required this.token});
+
+  final User user;
+  final String token;
+
+  factory SavedAccount.fromJson(Map<String, dynamic> json) {
+    return SavedAccount(
+      user: User.fromJson(json['user'] as Map<String, dynamic>),
+      token: json['token'] as String,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {'user': user.toJson(), 'token': token};
 }
