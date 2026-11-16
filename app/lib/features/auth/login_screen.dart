@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:drivelog/core/api/api_error.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,6 +22,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController();
 
   bool _loading = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -30,25 +32,39 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    setState(() => _loading = true);
+    final username = _usernameController.text.trim();
+    final password = _passwordController.text;
+    if (username.isEmpty || password.isEmpty) {
+      setState(() => _error = '아이디와 비밀번호를 입력하세요.');
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       await ref
           .read(authRepositoryProvider)
-          .login(
-            username: _usernameController.text.trim(),
-            password: _passwordController.text,
-          );
+          .login(username: username, password: password);
       if (!mounted) return;
       context.go('/shift/start');
-    } on DioException catch (e) {
+    } on ApiError catch (e) {
       if (!mounted) return;
-      // TODO: 4-1-4에서 code별 안내로 바꾼다.
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('로그인 실패: ${e.response?.statusCode ?? e.type}')),
-      );
+      setState(() => _error = _messageFor(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  String _messageFor(ApiError error) {
+    if (error.kind == ApiErrorKind.network) {
+      return '서버에 연결할 수 없습니다.';
+    }
+    if (error.hasCode('authorization')) {
+      return '아이디 또는 비밀번호를 확인해 주세요.';
+    }
+    return '잠시 후 다시 시도해 주세요.';
   }
 
   @override
@@ -78,6 +94,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 style: TextStyle(fontSize: 13, color: Color(0xFF666666)),
               ),
               const Spacer(),
+              if (_error != null) ...[
+                Text(
+                  _error!,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Color(0xFFD32F2F),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               PrimaryButton(
                 label: _loading ? '로그인 중…' : '로그인',
                 onPressed: _loading ? null : _submit,

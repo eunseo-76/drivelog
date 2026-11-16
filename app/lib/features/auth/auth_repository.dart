@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:drivelog/core/api/api_client.dart';
+import 'package:drivelog/core/api/api_error.dart';
 import 'package:drivelog/features/auth/account_store.dart';
 import 'package:drivelog/features/auth/auth_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,14 +16,20 @@ class AuthRepository {
     required String username,
     required String password,
   }) async {
-    final response = await _dio.post(
-      'auth/login/',
-      data: {'username': username, 'password': password},
-    );
-    final result = LoginResult.fromJson(response.data as Map<String, dynamic>);
-    final account = SavedAccount(user: result.user, token: result.token);
-    await _accounts.save(account);
-    return account;
+    try {
+      final response = await _dio.post(
+        'auth/login/',
+        data: {'username': username, 'password': password},
+      );
+      final result = LoginResult.fromJson(
+        response.data as Map<String, dynamic>,
+      );
+      final account = SavedAccount(user: result.user, token: result.token);
+      await _accounts.save(account);
+      return account;
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
   }
 }
 
