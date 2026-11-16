@@ -1,0 +1,52 @@
+import 'package:flutter/material.dart';
+
+class LabeledField extends StatelessWidget {
+  const LabeledField({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.obscureText = false,
+    this.suffix,
+    this.autofillHints,
+  });
+
+  final String label;
+
+  final TextEditingController controller;
+  final bool obscureText;
+  final Widget? suffix;
+  final Iterable<String>? autofillHints;
+
+  @override
+  Widget build(BuildContext context) {
+    const border = OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(12)),
+      borderSide: BorderSide(color: Color(0xFF1A1A1A), width: 1.5),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: controller,
+          obscureText: obscureText,
+          autofillHints: autofillHints,
+          style: const TextStyle(fontSize: 18),
+          decoration: InputDecoration(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 16,
+            ),
+            enabledBorder: border,
+            focusedBorder: border,
+            suffixIcon: suffix,
+          ),
+        ),
+      ],
+    );
+  }
+}

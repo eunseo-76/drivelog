@@ -14,3 +14,6 @@ db.sqlite3
 .vscode/
 .idea/
 Thumbs.db
+
+# 화면 설계서
+/docs/design/
