@@ -1,0 +1,32 @@
+import 'package:dio/dio.dart';
+import 'package:drivelog/core/api/api_client.dart';
+import 'package:drivelog/core/api/api_error.dart';
+import 'package:drivelog/features/masters/master_models.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+class MastersRepository {
+  MastersRepository(this._dio);
+
+  final Dio _dio;
+
+  /// 사용 중인 차량만 돌려준다.
+  Future<List<Vehicle>> fetchVehicles() async {
+    try {
+      final response = await _dio.get('vehicles/');
+      return (response.data as List)
+          .map((item) => Vehicle.fromJson(item as Map<String, dynamic>))
+          .where((vehicle) => vehicle.active)
+          .toList();
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
+}
+
+final mastersRepositoryProvider = Provider<MastersRepository>((ref) {
+  return MastersRepository(ref.watch(dioProvider));
+});
+
+final vehiclesProvider = FutureProvider<List<Vehicle>>((ref) {
+  return ref.watch(mastersRepositoryProvider).fetchVehicles();
+});

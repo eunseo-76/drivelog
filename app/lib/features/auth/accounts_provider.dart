@@ -22,3 +22,21 @@ final accountsProvider =
     AsyncNotifierProvider<AccountsNotifier, List<SavedAccount>>(
       AccountsNotifier.new,
     );
+
+/// TODO: 나중에 바꿀 것.
+/// 지금 쓰는 계정. 요청에 이 계정의 토큰을 붙인다.
+class CurrentAccountNotifier extends Notifier<SavedAccount?> {
+  @override
+  SavedAccount? build() {
+    // PIN 화면 생기기 전까지 마지막으로 로그인 한 계정 씀
+    return ref.watch(accountsProvider).value?.lastOrNull;
+  }
+
+  /// 계정 고르기 + PIN 통과하면 부른다.
+  void select(SavedAccount account) => state = account;
+}
+
+final currentAccountProvider =
+    NotifierProvider<CurrentAccountNotifier, SavedAccount?>(
+      CurrentAccountNotifier.new,
+    );
