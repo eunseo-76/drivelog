@@ -1,3 +1,4 @@
+import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
 class LandingScreen extends StatelessWidget {
@@ -6,14 +7,13 @@ class LandingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      backgroundColor: Colors.white,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             DecoratedBox(
               decoration: BoxDecoration(
-                color: Color(0XFF1A1A1A),
+                color: AppColors.primary,
                 borderRadius: BorderRadius.all(Radius.circular(20)),
               ),
               child: SizedBox(
@@ -21,7 +21,7 @@ class LandingScreen extends StatelessWidget {
                 height: 76,
                 child: Icon(
                   Icons.local_shipping_outlined,
-                  color: Colors.white,
+                  color: AppColors.textOnPrimary,
                   size: 44,
                 ),
               ),
@@ -38,7 +38,7 @@ class LandingScreen extends StatelessWidget {
             SizedBox(height: 14),
             Text(
               '두발 기사/대표 전용',
-              style: TextStyle(fontSize: 13, color: Color(0xFF8A8A8A)),
+              style: TextStyle(fontSize: 13, color: AppColors.textMuted),
             ),
           ],
         ),

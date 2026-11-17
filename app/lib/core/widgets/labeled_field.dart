@@ -1,3 +1,4 @@
+import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
 class LabeledField extends StatelessWidget {
@@ -21,7 +22,7 @@ class LabeledField extends StatelessWidget {
   Widget build(BuildContext context) {
     const border = OutlineInputBorder(
       borderRadius: BorderRadius.all(Radius.circular(12)),
-      borderSide: BorderSide(color: Color(0xFF1A1A1A), width: 1.5),
+      borderSide: BorderSide(color: AppColors.primary, width: 1.5),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

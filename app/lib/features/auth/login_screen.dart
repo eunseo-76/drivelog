@@ -1,12 +1,12 @@
 import 'package:drivelog/core/api/api_error.dart';
+import 'package:drivelog/core/theme/app_colors.dart';
+import 'package:drivelog/core/widgets/labeled_field.dart';
+import 'package:drivelog/core/widgets/password_field.dart';
+import 'package:drivelog/core/widgets/primary_button.dart';
+import 'package:drivelog/features/auth/auth_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
-import '../../core/widgets/labeled_field.dart';
-import '../../core/widgets/password_field.dart';
-import '../../core/widgets/primary_button.dart';
-import 'auth_repository.dart';
 
 /// 로그인 화면
 class LoginScreen extends ConsumerStatefulWidget {
@@ -90,16 +90,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               const SizedBox(height: 28),
               const Text(
                 '비밀번호 분실 시 관리자에게 문의하세요.',
-                style: TextStyle(fontSize: 13, color: Color(0xFF666666)),
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
               ),
               const Spacer(),
               if (_error != null) ...[
                 Text(
                   _error!,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: Color(0xFFD32F2F),
-                  ),
+                  style: const TextStyle(fontSize: 14, color: AppColors.error),
                 ),
                 const SizedBox(height: 12),
               ],
