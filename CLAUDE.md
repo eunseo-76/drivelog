@@ -93,6 +93,7 @@ Flutter + Django + 문서를 한 저장소에 둠.
 - 공통 위젯은 `core/widgets/`(`PrimaryButton`, `LabeledField`, `PasswordField`). 같은 모양이 두 화면 이상이면 위젯으로 뺀다.
 - 화면 이동은 go_router(`core/router.dart`). 로그인 상태에 따른 첫 화면은 `redirect` 한 곳에서.
 - 계정·토큰은 `AccountStore`(암호화 저장소). PIN은 앱 안에서만 확인, 서버에 보내거나 저장하지 않음.
+- 색은 `color/theme/app_colors.dart`의 `AppColors`를 사용함. `Color(0x...)`를 화면에 직접 쓰지 x
 
 ## 도메인에서 꼭 지킬 것
 
