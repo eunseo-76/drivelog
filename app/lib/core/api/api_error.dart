@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 
 enum ApiErrorKind { network, server, unknown }
 
@@ -57,7 +56,7 @@ class ApiError implements Exception {
 }
 
 /// 응답 본문에서 errors 목록을 꺼낸다.
-List<ApiErrorItem> _parseItems(data) {
+List<ApiErrorItem> _parseItems(Object? data) {
   if (data is! Map<String, dynamic>) return [];
   final errors = data['errors'];
   if (errors is! List) return [];
