@@ -14,11 +14,14 @@ class CustomerSerializer(serializers.ModelSerializer):
 
 
 class VehicleSerializer(serializers.ModelSerializer):
-    """차량."""
+    """차량. 근무 시작 화면용 상태(in_use, last_end_km)를 함께 돌려준다."""
+
+    in_use = serializers.BooleanField(read_only=True)
+    last_end_km = serializers.IntegerField(read_only=True, allow_null=True)
 
     class Meta:
         model = Vehicle
-        fields = ["id", "name", "model_name", "plate_no", "active"]
+        fields = ["id", "name", "model_name", "plate_no", "active", "in_use", "last_end_km"]
 
 
 class ItemTypeSerializer(serializers.ModelSerializer):
