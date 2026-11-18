@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:drivelog/core/api/api_error.dart';
+import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/labeled_field.dart';
+import 'package:drivelog/core/widgets/settings_button.dart';
 import 'package:drivelog/core/widgets/submit_button.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/masters/master_models.dart';
@@ -51,7 +53,7 @@ class _ShiftStartScreenState extends ConsumerState<ShiftStartScreen> {
     final vehicle = _selected;
     final km = vehicle?.lastEndKm;
     if (vehicle == null || km == null) return null;
-    final formatted = NumberFormat('#,###').format(km);
+    final formatted = formatNumber(km);
     return '${vehicle.modelName} ${vehicle.name} 지난 종료 ${formatted}km';
   }
 
@@ -323,10 +325,7 @@ class _DriverHeader extends StatelessWidget {
           ),
         ),
         const Spacer(),
-        const IconButton(
-          onPressed: null,
-          icon: Icon(Icons.settings_outlined, color: AppColors.textSecondary),
-        ),
+        const SettingsButton(),
       ],
     );
   }
@@ -378,7 +377,7 @@ class _ClockState extends ConsumerState<_Clock> {
             children: [
               TextSpan(text: '${DateFormat('yyyy년 M월 d일').format(_now)} '),
               TextSpan(
-                text: DateFormat('HH:mm').format(_now),
+                text: formatTime(_now),
                 style: const TextStyle(fontSize: 22, letterSpacing: 0),
               ),
             ],

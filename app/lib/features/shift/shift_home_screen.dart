@@ -1,0 +1,203 @@
+import 'package:drivelog/core/format.dart';
+import 'package:drivelog/core/theme/app_colors.dart';
+import 'package:drivelog/core/widgets/settings_button.dart';
+import 'package:drivelog/features/auth/accounts_provider.dart';
+import 'package:drivelog/features/masters/master_models.dart';
+import 'package:drivelog/features/masters/masters_repository.dart';
+import 'package:drivelog/features/shift/shift_models.dart';
+import 'package:drivelog/features/shift/shift_repository.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// 운행 홈. 지금 어디 있는지, 몇 회차인지 보여 주고 출발·도착을 누른다.
+class ShiftHomeScreen extends ConsumerWidget {
+  const ShiftHomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final progress = ref.watch(shiftProgressProvider);
+    final value = progress.value;
+    final Widget body;
+    if (value != null) {
+      body = _HomeBody(progress: value);
+    } else if (progress.hasError) {
+      body = Center(
+        child: TextButton(
+          onPressed: () => ref.invalidate(currentShiftProvider),
+          child: const Text('근무를 불러오지 못했습니다. 다시 시도'),
+        ),
+      );
+    } else {
+      body = const Center(child: CircularProgressIndicator());
+    }
+    return Scaffold(body: SafeArea(child: body));
+  }
+}
+
+class _HomeBody extends ConsumerWidget {
+  const _HomeBody({required this.progress});
+
+  final ShiftProgress progress;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final name = ref.watch(currentAccountProvider)?.user.name ?? '';
+    final vehicles = ref.watch(vehiclesProvider).value ?? const <Vehicle>[];
+    final places = ref.watch(placesProvider).value ?? const <Place>[];
+    final vehicle = vehicles
+        .where((v) => v.id == progress.shift.vehicleId)
+        .firstOrNull;
+    final vehicleText = vehicle == null
+        ? ''
+        : '${vehicle.modelName} ${vehicle.name}';
+    final title = progress.hasOpenRun
+        ? '${progress.runs.length}회차 운행 중'
+        : '회차 시작 전';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Header(subtitle: '$vehicleText · $name', title: title),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: _StatusCard(progress: progress, places: places),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 맨 위: 차·기사, 회차, 근무 종료.
+class _Header extends StatelessWidget {
+  const _Header({required this.subtitle, required this.title});
+
+  final String subtitle;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.divider)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 6, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                const SettingsButton(),
+              ],
+            ),
+            Row(
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                OutlinedButton(
+                  onPressed: null,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    side: const BorderSide(color: AppColors.border),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    textStyle: const TextStyle(fontSize: 13),
+                  ),
+                  child: const Text('근무 종료'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 지금 상태: 기지에 있음 / 도착함 / 이동 중.
+class _StatusCard extends StatelessWidget {
+  const _StatusCard({required this.progress, required this.places});
+
+  final ShiftProgress progress;
+  final List<Place> places;
+
+  @override
+  Widget build(BuildContext context) {
+    final stop = progress.lastStop;
+    if (stop == null) return const SizedBox.shrink();
+    final place = places.where((p) => p.id == stop.placeId).firstOrNull;
+    final arrivedAt = formatTime(stop.arrivedAt);
+
+    final String label;
+    String? suffix;
+    String? detail;
+    if (stop.departedAt != null) {
+      label = '이동 중';
+      suffix = '에서 출발';
+    } else if (place?.isBase ?? false) {
+      label = '기지에 있음';
+      final isShiftStart = stop.arrivedAt.isAtSameMomentAs(
+        progress.shift.startedAt,
+      );
+      detail = isShiftStart ? '$arrivedAt 근무 시작' : '$arrivedAt 도착';
+    } else {
+      label = '도착함';
+      detail = '$arrivedAt 도착';
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 6),
+        Text.rich(
+          TextSpan(
+            style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700),
+            children: [
+              TextSpan(text: place?.name ?? '장소 미정'),
+              if (suffix != null)
+                TextSpan(
+                  text: suffix,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (detail != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            detail,
+            style: const TextStyle(
+              fontSize: 15,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

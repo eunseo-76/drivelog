@@ -26,6 +26,36 @@ class ShiftRepository {
     }
   }
 
+  /// 이 근무의 정차. 도착 순서대로.
+  Future<List<Stop>> fetchStops(String shiftId) async {
+    try {
+      final response = await _dio.get(
+        'stops/',
+        queryParameters: {'shift': shiftId},
+      );
+      return (response.data as List)
+          .map((item) => Stop.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
+
+  /// 이 근무의 회차. 시작 순서대로.
+  Future<List<Run>> fetchRuns(String shiftId) async {
+    try {
+      final response = await _dio.get(
+        'runs/',
+        queryParameters: {'shift': shiftId},
+      );
+      return (response.data as List)
+          .map((item) => Run.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
+
   /// 근무를 시작한다. 같은 id로 다시 보내면 서버가 기존 근무를 돌려준다.
   Future<Shift> start({
     required String id,
@@ -84,4 +114,14 @@ final currentShiftProvider = FutureProvider<Shift?>((ref) async {
   final account = ref.watch(currentAccountProvider);
   if (account == null) return null;
   return ref.watch(shiftRepositoryProvider).fetchOpen();
+});
+
+/// 운행 홈 상태. 진행 중인 근무가 없으면 null.
+final shiftProgressProvider = FutureProvider<ShiftProgress?>((ref) async {
+  final shift = await ref.watch(currentShiftProvider.future);
+  if (shift == null) return null;
+  final repository = ref.watch(shiftRepositoryProvider);
+  final stops = await repository.fetchStops(shift.id);
+  final runs = await repository.fetchRuns(shift.id);
+  return ShiftProgress(shift: shift, stops: stops, runs: runs);
 });

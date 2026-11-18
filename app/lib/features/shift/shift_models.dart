@@ -86,3 +86,47 @@ class Stop {
     );
   }
 }
+
+/// 회차. 기지에서 출발해 기지로 돌아올 때까지. 서버가 만든다.
+class Run {
+  const Run({
+    required this.id,
+    required this.shiftId,
+    required this.startedAt,
+    required this.version,
+    this.endedAt,
+  });
+
+  final String id;
+  final String shiftId;
+  final DateTime startedAt;
+  final DateTime? endedAt;
+  final int version;
+
+  factory Run.fromJson(Map<String, dynamic> json) {
+    final endedAt = json['ended_at'] as String?;
+    return Run(
+      id: json['id'] as String,
+      shiftId: json['shift'] as String,
+      startedAt: DateTime.parse(json['started_at'] as String),
+      endedAt: endedAt == null ? null : DateTime.parse(endedAt),
+      version: json['version'] as int,
+    );
+  }
+}
+
+/// 운행 홈이 보는 것: 진행 중인 근무와 그 정차, 회차.
+class ShiftProgress {
+  const ShiftProgress({
+    required this.shift,
+    required this.stops,
+    required this.runs,
+  });
+
+  final Shift shift;
+  final List<Stop> stops;
+  final List<Run> runs;
+
+  Stop? get lastStop => stops.lastOrNull;
+  bool get hasOpenRun => runs.any((run) => run.endedAt == null);
+}
