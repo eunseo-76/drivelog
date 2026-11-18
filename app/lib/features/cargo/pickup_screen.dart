@@ -1,6 +1,10 @@
+import 'package:drivelog/core/api/api_error.dart';
 import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
+import 'package:drivelog/core/widgets/customer_chip.dart';
 import 'package:drivelog/core/widgets/number_stepper.dart';
+import 'package:drivelog/core/widgets/submit_button.dart';
+import 'package:drivelog/features/cargo/cargo_repository.dart';
 import 'package:drivelog/features/masters/master_models.dart';
 import 'package:drivelog/features/masters/masters_repository.dart';
 import 'package:drivelog/features/shift/shift_repository.dart';
@@ -8,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
 
 /// 인수 입력(설계서 08). 지금 정차에서 물건을 싣는다.
 class PickupScreen extends ConsumerStatefulWidget {
@@ -18,6 +23,7 @@ class PickupScreen extends ConsumerStatefulWidget {
 }
 
 const _qtyPresets = [1200, 2400, 3600, 4800];
+const _unknown = 'unknown';
 
 class _PickupScreenState extends ConsumerState<PickupScreen> {
   String? _customerId;
@@ -26,7 +32,74 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
   String? _processId;
   int? _qty;
   List<int?> _lots = [];
+  List<int?> _pnls = [];
   int _activeLot = 0;
+  String? _destination;
+
+  final _ids = List.generate(
+    4,
+    (_) => (cargo: const Uuid().v4(), event: const Uuid().v4()),
+  );
+  DateTime? _recordedAt;
+  bool _saving = false;
+  String? _error;
+
+  bool _isReady(ItemType? itemType) {
+    if (_customerId == null || _requesterId == null) return false;
+    if (itemType == null || _destination == null) return false;
+    if (!itemType.isProduct) return true;
+    return _lots.isNotEmpty && _lots.every((lot) => lot != null);
+  }
+
+  /// 대차 수만큼 물건을 저장한다(ADR 0008). 다시 눌러도 같은 id·시각.
+  Future<void> _submit(String stopId, ItemType itemType) async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final recordedAt = _recordedAt ??= DateTime.now();
+    final lots = itemType.isProduct ? _lots : <int?>[null];
+    final repository = ref.read(cargoRepositoryProvider);
+    try {
+      for (var i = 0; i < lots.length; i++) {
+        await repository.pickUp(
+          id: _ids[i].cargo,
+          eventId: _ids[i].event,
+          stopId: stopId,
+          recordedAt: recordedAt,
+          customerId: _customerId!,
+          requesterId: _requesterId!,
+          itemTypeId: itemType.id,
+          processId: _processId,
+          lotCount: lots[i],
+          qty: itemType.isProduct ? _pnls[i] : _qty,
+          carts: itemType.isProduct ? 1 : null,
+          destinationId: _destination == _unknown ? null : _destination,
+          usedSuggestion: false,
+        );
+      }
+      if (!mounted) return;
+      context.pop();
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _error = _messageFor(e));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  String _messageFor(ApiError error) {
+    if (error.kind == ApiErrorKind.network) {
+      return '서버에 연결할 수 없습니다. 다시 눌러 주세요.';
+    }
+    if (error.hasCode('outside_stop_time')) {
+      return '폰 시계가 맞지 않습니다. 설정에서 자동 시간을 켜 주세요.';
+    }
+    if (error.hasCode('shift_already_ended')) {
+      return '이미 끝난 근무입니다.';
+    }
+    return '잠시 후 다시 시도해 주세요.';
+  }
 
   /// 품목이 바뀌면 제품 전용 칸과 수량(단위가 다름)을 비운다.
   void _selectItemType(String id) {
@@ -36,6 +109,7 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
       _processId = null;
       _qty = null;
       _lots = [];
+      _pnls = [];
       _activeLot = 0;
     });
   }
@@ -44,9 +118,9 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
   void _setCarts(int count) {
     setState(() {
       _lots = List.generate(count, (i) => i < _lots.length ? _lots[i] : null);
+      _pnls = List.generate(count, (i) => i < _pnls.length ? _pnls[i] : null);
       final empty = _lots.indexWhere((lot) => lot == null);
       _activeLot = empty >= 0 ? empty : count - 1;
-      if (count > 1) _qty = null;
     });
   }
 
@@ -59,16 +133,28 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
     });
   }
 
-  Future<void> _enterQty(String unit) async {
-    final value = await showDialog<int>(
+  /// 그 대차의 PNL을 고른다. 아래 선택 창 → (직접 입력이면) 숫자 창.
+  Future<void> _pickPnl(int index, String unit) async {
+    final choice = await showModalBottomSheet<({int? value, bool custom})>(
       context: context,
-      builder: (context) => _QtyDialog(unit: unit, initial: _qty),
+      builder: (context) => _PnlSheet(title: '${index + 1}대차 수량 ($unit)'),
     );
-    if (value != null && mounted) setState(() => _qty = value);
+    if (choice == null || !mounted) return;
+    var value = choice.value;
+    if (choice.custom) {
+      value = await showDialog<int>(
+        context: context,
+        builder: (context) => _QtyDialog(unit: unit, initial: _pnls[index]),
+      );
+      if (value == null || !mounted) return;
+    }
+    setState(() {
+      _pnls[index] = value;
+      _activeLot = index;
+    });
   }
 
   List<Widget> _productFields(ItemType itemType, List<Process> processes) {
-    final customQty = _qty != null && !_qtyPresets.contains(_qty);
     return [
       _ChoiceGroup(
         title: '공정',
@@ -100,6 +186,8 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
               _lots[i] = value;
               _activeLot = i;
             }),
+            pnl: _pnls[i],
+            onPnlTap: () => _pickPnl(i, itemType.unit),
           ),
         const SizedBox(height: 10),
         _ChoiceGroup(
@@ -109,27 +197,35 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
           onSelect: (id) => _fillActiveLot(int.parse(id)),
         ),
       ],
-      if (_lots.length == 1) ...[
-        const SizedBox(height: 28),
-        _ChoiceGroup(
-          title: '수량',
-          hint: '${itemType.unit} · 선택',
-          choices: [
-            for (final n in _qtyPresets) _Choice('$n', formatNumber(n)),
-            _Choice('custom', customQty ? formatNumber(_qty!) : '직접 입력'),
-          ],
-          selectedId: customQty ? 'custom' : _qty?.toString(),
-          onSelect: (id) {
-            if (id == 'custom') {
-              _enterQty(itemType.unit);
-              return;
-            }
-            final n = int.parse(id);
-            setState(() => _qty = _qty == n ? null : n);
-          },
-        ),
-      ],
     ];
+  }
+
+  /// 요약 카드 첫 줄. 예: BK 3대차 · 22 LOT / 제판 3종
+  String _describe(ItemType itemType, List<Process> processes) {
+    if (!itemType.isProduct) {
+      final qty = _qty;
+      return qty == null
+          ? itemType.name
+          : '${itemType.name} ${formatNumber(qty)}${itemType.unit}';
+    }
+    final process = processes.where((p) => p.id == _processId).firstOrNull;
+    final parts = [process?.name ?? itemType.name];
+    if (_lots.isNotEmpty) {
+      final total = _lots.fold<int>(0, (sum, lot) => sum + (lot ?? 0));
+      parts.add('${_lots.length}대차 · $total LOT');
+    }
+    final pnls = _pnls.whereType<int>();
+    if (pnls.isNotEmpty) {
+      final total = pnls.fold<int>(0, (sum, pnl) => sum + pnl);
+      parts.add('${formatNumber(total)} ${itemType.unit}');
+    }
+    return parts.join(' · ');
+  }
+
+  String _destinationLabel(List<Place> places) {
+    if (_destination == null) return '—';
+    if (_destination == _unknown) return '모름';
+    return places.where((p) => p.id == _destination).firstOrNull?.label ?? '';
   }
 
   List<Widget> _otherFields(ItemType itemType) {
@@ -159,6 +255,9 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
     final itemType = itemTypes.where((i) => i.id == _itemTypeId).firstOrNull;
     final place = places.where((p) => p.id == stop.placeId).firstOrNull;
     final run = progress.hasOpenRun ? ' · ${progress.runs.length}회차' : '';
+    final customer = customers.where((c) => c.id == _customerId).firstOrNull;
+    final requester = places.where((p) => p.id == _requesterId).firstOrNull;
+    final destinations = places.where((p) => p.id != stop.placeId).toList();
 
     return Scaffold(
       body: SafeArea(
@@ -207,8 +306,48 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
                       else
                         ..._otherFields(itemType),
                     ],
+                    const SizedBox(height: 28),
+                    _ChoiceGroup(
+                      title: '목적지',
+                      choices: [
+                        for (final p in destinations.take(4))
+                          _Choice(p.id, p.label),
+                        const _Choice(_unknown, '모름'),
+                        for (final p in destinations.skip(4))
+                          _Choice(p.id, p.label),
+                      ],
+                      selectedId: _destination,
+                      onSelect: (id) => setState(() => _destination = id),
+                      collapsedCount: 5,
+                    ),
                   ],
                 ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (customer != null && itemType != null) ...[
+                    _Summary(
+                      customer: customer,
+                      description: _describe(itemType, processes),
+                      route:
+                          '(${requester?.label ?? '—'}) ${place?.label ?? ''}'
+                          ' → ${_destinationLabel(places)}',
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  SubmitButton(
+                    label: _saving ? '저장 중…' : '인수 완료',
+                    onPressed: _saving || !_isReady(itemType)
+                        ? null
+                        : () => _submit(stop.id, itemType!),
+                    error: _error,
+                  ),
+                ],
               ),
             ),
           ],
@@ -473,6 +612,8 @@ class _LotRow extends StatelessWidget {
     required this.active,
     required this.onTap,
     required this.onChanged,
+    required this.pnl,
+    required this.onPnlTap,
   });
 
   final String label;
@@ -480,6 +621,8 @@ class _LotRow extends StatelessWidget {
   final bool active;
   final VoidCallback onTap;
   final ValueChanged<int?> onChanged;
+  final int? pnl;
+  final VoidCallback onPnlTap;
 
   @override
   Widget build(BuildContext context) {
@@ -503,8 +646,134 @@ class _LotRow extends StatelessWidget {
                 ),
               ),
               NumberStepper(value: value, onChanged: onChanged),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 72,
+                height: 40,
+                child: OutlinedButton(
+                  onPressed: onPnlTap,
+                  style: OutlinedButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    foregroundColor: pnl == null
+                        ? AppColors.textMuted
+                        : AppColors.textPrimary,
+                    side: const BorderSide(color: AppColors.border),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    textStyle: const TextStyle(fontSize: 13),
+                  ),
+                  child: Text(pnl == null ? 'PNL' : formatNumber(pnl!)),
+                ),
+              ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 아래 요약 카드: 고객사 칩 + 물건, (의뢰처) 여기 → 목적지
+class _Summary extends StatelessWidget {
+  const _Summary({
+    required this.customer,
+    required this.description,
+    required this.route,
+  });
+
+  final Customer customer;
+  final String description;
+  final String route;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.fill,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CustomerChip(label: customer.shortName, color: customer.color),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    description,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              route,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 대차 하나의 PNL 고르기. (값, 직접 입력 여부)를 돌려준다. 지우기는 값 null.
+class _PnlSheet extends StatelessWidget {
+  const _PnlSheet({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    void pick(int? value, {bool custom = false}) =>
+        Navigator.pop(context, (value: value, custom: custom));
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SectionTitle(title: title),
+            const SizedBox(height: 12),
+            GridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: 3,
+              mainAxisSpacing: 6,
+              crossAxisSpacing: 6,
+              childAspectRatio: 2.4,
+              children: [
+                for (final n in _qtyPresets)
+                  _ChipButton(
+                    label: formatNumber(n),
+                    selected: false,
+                    onTap: () => pick(n),
+                  ),
+                _ChipButton(
+                  label: '직접 입력',
+                  selected: false,
+                  onTap: () => pick(null, custom: true),
+                ),
+                _ChipButton(
+                  label: '지우기',
+                  selected: false,
+                  onTap: () => pick(null),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

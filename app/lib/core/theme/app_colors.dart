@@ -29,4 +29,18 @@ abstract final class AppColors {
   static const divider = Color(0xfff0f0ee);
 
   static const error = Color(0xffd32f2f);
+
+  /// 고객사 칩 (바탕, 글자). 서버 Customer.color 값과 짝.
+  static const customerRed = (bg: Color(0xfffcebeb), text: Color(0xff791f1f));
+  static const customerOrange = (
+    bg: Color(0xfffaece7),
+    text: Color(0xff712b13),
+  );
+  static const customerGreen = (bg: Color(0xffe1f5ee), text: Color(0xff085041));
+  static const customerPurple = (
+    bg: Color(0xffeeedfe),
+    text: Color(0xff3c3489),
+  );
+  static const customerBlue = (bg: Color(0xffe6f1fb), text: Color(0xff0c447c));
+  static const customerGray = (bg: Color(0xfff2f2ef), text: Color(0xff444444));
 }
