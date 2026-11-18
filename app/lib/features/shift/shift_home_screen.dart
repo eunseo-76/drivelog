@@ -38,13 +38,21 @@ class ShiftHomeScreen extends ConsumerWidget {
   }
 }
 
-class _HomeBody extends ConsumerWidget {
+class _HomeBody extends ConsumerStatefulWidget {
   const _HomeBody({required this.progress});
 
   final ShiftProgress progress;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_HomeBody> createState() => _HomeBodyState();
+}
+
+class _HomeBodyState extends ConsumerState<_HomeBody> {
+  bool _choosingPlace = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = widget.progress;
     final name = ref.watch(currentAccountProvider)?.user.name ?? '';
     final vehicles = ref.watch(vehiclesProvider).value ?? const <Vehicle>[];
     final places = ref.watch(placesProvider).value ?? const <Place>[];
@@ -62,13 +70,218 @@ class _HomeBody extends ConsumerWidget {
       children: [
         _Header(subtitle: '$vehicleText · $name', title: title),
         Expanded(
+          child: _choosingPlace
+              ? _ArrivalPicker(
+                  shift: progress.shift,
+                  places: places,
+                  onClose: () => setState(() => _choosingPlace = false),
+                )
+              : _MainArea(
+                  progress: progress,
+                  places: places,
+                  onArrive: () => setState(() => _choosingPlace = true),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 평소 화면: 상태 카드와 아래 버튼(인수·출발 / 도착).
+class _MainArea extends StatelessWidget {
+  const _MainArea({
+    required this.progress,
+    required this.places,
+    required this.onArrive,
+  });
+
+  final ShiftProgress progress;
+  final List<Place> places;
+  final VoidCallback onArrive;
+
+  @override
+  Widget build(BuildContext context) {
+    final stop = progress.lastStop;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: _StatusCard(progress: progress, places: places),
           ),
         ),
-        if (progress.lastStop case final stop? when stop.departedAt == null)
-          _BottomActions(stop: stop),
+        if (stop != null && stop.departedAt == null)
+          _BottomActions(stop: stop)
+        else if (stop != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+            child: PrimaryButton(label: '도착', onPressed: onArrive),
+          ),
+      ],
+    );
+  }
+}
+
+/// 도착 장소 고르기(설계서 05). 고르면 바로 도착을 기록한다.
+class _ArrivalPicker extends ConsumerStatefulWidget {
+  const _ArrivalPicker({
+    required this.shift,
+    required this.places,
+    required this.onClose,
+  });
+
+  final Shift shift;
+  final List<Place> places;
+  final VoidCallback onClose;
+
+  @override
+  ConsumerState<_ArrivalPicker> createState() => _ArrivalPickerState();
+}
+
+class _ArrivalPickerState extends ConsumerState<_ArrivalPicker> {
+  final _stopId = const Uuid().v4();
+  final _arrivedAt = DateTime.now();
+  bool _loading = false;
+  String? _error;
+
+  Future<void> _arrive(Place place) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(shiftRepositoryProvider)
+          .arrive(
+            id: _stopId,
+            shiftId: widget.shift.id,
+            placeId: place.id,
+            arriveSource: 'manual',
+            arrivedAt: _arrivedAt,
+          );
+      ref.invalidate(shiftProgressProvider);
+      await ref.read(shiftProgressProvider.future);
+      if (!mounted) return;
+      widget.onClose();
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _error = e.kind == ApiErrorKind.network
+            ? '서버에 연결할 수 없습니다. 다시 골라 주세요.'
+            : '잠시 후 다시 시도해 주세요.',
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final others = widget.places.where((p) => !p.isBase).toList();
+    final bases = widget.places.where((p) => p.isBase).toList();
+    final onPick = _loading ? null : _arrive;
+    final error = _error;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  '도착 장소',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 12),
+                _PlaceGroup(title: '자주 가는 곳', places: others, onPick: onPick),
+                const SizedBox(height: 18),
+                _PlaceGroup(title: '기지', places: bases, onPick: onPick),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (error != null) ...[
+                Text(
+                  error,
+                  style: const TextStyle(fontSize: 14, color: AppColors.error),
+                ),
+                const SizedBox(height: 12),
+              ],
+              SecondaryButton(
+                label: '취소',
+                onPressed: _loading ? null : widget.onClose,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 장소 버튼 묶음. 회색 작은 제목 + 2열.
+class _PlaceGroup extends StatelessWidget {
+  const _PlaceGroup({
+    required this.title,
+    required this.places,
+    required this.onPick,
+  });
+
+  final String title;
+  final List<Place> places;
+  final ValueChanged<Place>? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final onPick = this.onPick;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+        ),
+        const SizedBox(height: 6),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisExtent: 52,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+          ),
+          itemCount: places.length,
+          itemBuilder: (context, index) {
+            final place = places[index];
+            return OutlinedButton(
+              onPressed: onPick == null ? null : () => onPick(place),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.textPrimary,
+                side: const BorderSide(color: AppColors.border),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              child: Text(
+                place.shortName.isEmpty ? place.name : place.shortName,
+              ),
+            );
+          },
+        ),
       ],
     );
   }
