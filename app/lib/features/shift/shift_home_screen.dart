@@ -1,6 +1,8 @@
 import 'package:drivelog/core/api/api_error.dart';
 import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
+import 'package:drivelog/core/widgets/primary_button.dart';
+import 'package:drivelog/core/widgets/secondary_button.dart';
 import 'package:drivelog/core/widgets/settings_button.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/masters/master_models.dart';
@@ -65,6 +67,8 @@ class _HomeBody extends ConsumerWidget {
             child: _StatusCard(progress: progress, places: places),
           ),
         ),
+        if (progress.lastStop case final stop? when stop.departedAt == null)
+          _BottomActions(stop: stop),
       ],
     );
   }
@@ -260,6 +264,89 @@ class _BaseStopRecoveryState extends ConsumerState<_BaseStopRecovery> {
         Text(error, style: const TextStyle(color: AppColors.error)),
         TextButton(onPressed: _retry, child: const Text('다시 시도')),
       ],
+    );
+  }
+}
+
+/// 맨 아래 버튼: 인수, 출발.
+class _BottomActions extends ConsumerStatefulWidget {
+  const _BottomActions({required this.stop});
+
+  final Stop stop;
+
+  @override
+  ConsumerState<_BottomActions> createState() => _BottomActionsState();
+}
+
+class _BottomActionsState extends ConsumerState<_BottomActions> {
+  bool _loading = false;
+  String? _error;
+
+  Future<void> _depart() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(shiftRepositoryProvider)
+          .depart(stopId: widget.stop.id, departedAt: DateTime.now());
+      if (!mounted) return;
+      ref.invalidate(shiftProgressProvider);
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      if (e.hasCode('stop_already_departed')) {
+        ref.invalidate(shiftProgressProvider);
+        return;
+      }
+      setState(() => _error = _messageFor(e));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _messageFor(ApiError error) {
+    if (error.kind == ApiErrorKind.network) {
+      return '서버에 연결할 수 없습니다. 다시 눌러 주세요.';
+    }
+    if (error.hasCode('depart_in_future')) {
+      return '폰 시계가 맞지 않습니다. 설정에서 자동 시간을 켜 주세요.';
+    }
+    return '잠시 후 다시 시도해 주세요.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final error = _error;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (error != null) ...[
+            Text(
+              error,
+              style: const TextStyle(fontSize: 14, color: AppColors.error),
+            ),
+            const SizedBox(height: 12),
+          ],
+          Row(
+            children: [
+              const Expanded(
+                child: SecondaryButton(label: '인수', onPressed: null),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: PrimaryButton(
+                  label: _loading ? '출발 중…' : '출발',
+                  onPressed: _loading ? null : _depart,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

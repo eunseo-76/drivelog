@@ -119,6 +119,22 @@ class ShiftRepository {
       arrivedAt: shift.startedAt,
     );
   }
+
+  /// 출발을 기록한다. 기지에서 출발하면 서버가 새 회차를 시작한다.
+  Future<Stop> depart({
+    required String stopId,
+    required DateTime departedAt,
+  }) async {
+    try {
+      final response = await _dio.post(
+        'stops/$stopId/depart/',
+        data: {'departed_at': departedAt.toUtc().toIso8601String()},
+      );
+      return Stop.fromJson(response.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
 }
 
 final shiftRepositoryProvider = Provider<ShiftRepository>((ref) {
