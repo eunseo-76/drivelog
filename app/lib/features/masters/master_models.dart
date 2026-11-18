@@ -29,3 +29,30 @@ class Vehicle {
     );
   }
 }
+
+/// 거래처. 도착 장소로 고른다. 기지도 거래처 중 하나.
+class Place {
+  const Place({
+    required this.id,
+    required this.name,
+    required this.shortName,
+    required this.isBase,
+    required this.active,
+  });
+
+  final String id;
+  final String name;
+  final String shortName;
+  final bool isBase;
+  final bool active;
+
+  factory Place.fromJson(Map<String, dynamic> json) {
+    return Place(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      shortName: json['short_name'] as String,
+      isBase: json['is_base'] as bool,
+      active: json['active'] as bool,
+    );
+  }
+}

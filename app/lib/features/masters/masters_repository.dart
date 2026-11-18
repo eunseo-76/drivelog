@@ -35,6 +35,19 @@ class MastersRepository {
       throw ApiError.fromDio(e);
     }
   }
+
+  /// 사용 중인 거래처만 돌려준다.
+  Future<List<Place>> fetchPlaces() async {
+    try {
+      final response = await _dio.get('places/');
+      return (response.data as List)
+          .map((item) => Place.fromJson(item as Map<String, dynamic>))
+          .where((place) => place.active)
+          .toList();
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
 }
 
 final mastersRepositoryProvider = Provider<MastersRepository>((ref) {
@@ -47,4 +60,8 @@ final vehiclesProvider = FutureProvider<List<Vehicle>>((ref) {
 
 final settingsProvider = FutureProvider<Map<String, String>>((ref) {
   return ref.watch(mastersRepositoryProvider).fetchSettings();
+});
+
+final placesProvider = FutureProvider<List<Place>>((ref) {
+  return ref.watch(mastersRepositoryProvider).fetchPlaces();
 });

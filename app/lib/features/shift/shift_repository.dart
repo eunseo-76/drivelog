@@ -32,6 +32,31 @@ class ShiftRepository {
       throw ApiError.fromDio(e);
     }
   }
+
+  /// 도착을 기록한다. 같은 id로 다시 보내면 서버가 기존 정차를 돌려준다.
+  Future<Stop> arrive({
+    required String id,
+    required String shiftId,
+    required String placeId,
+    required String arriveSource,
+    required DateTime arrivedAt,
+  }) async {
+    try {
+      final response = await _dio.post(
+        'stops/',
+        data: {
+          'id': id,
+          'shift': shiftId,
+          'place': placeId,
+          'arrive_source': arriveSource,
+          'arrived_at': arrivedAt.toUtc().toIso8601String(),
+        },
+      );
+      return Stop.fromJson(response.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
 }
 
 final shiftRepositoryProvider = Provider<ShiftRepository>((ref) {

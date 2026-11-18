@@ -52,3 +52,37 @@ bool isDayShift(
   final now = at.hour * 60 + at.minute;
   return minutesOf(dayStart) <= now && now < minutesOf(nightStart);
 }
+
+/// 정차. 한 장소에 도착해서 출발할 때까지.
+class Stop {
+  const Stop({
+    required this.id,
+    required this.shiftId,
+    required this.arrivedAt,
+    required this.version,
+    this.runId,
+    this.placeId,
+    this.departedAt,
+  });
+
+  final String id;
+  final String shiftId;
+  final String? runId;
+  final String? placeId;
+  final DateTime arrivedAt;
+  final DateTime? departedAt;
+  final int version;
+
+  factory Stop.fromJson(Map<String, dynamic> json) {
+    final departedAt = json['departed_at'] as String?;
+    return Stop(
+      id: json['id'] as String,
+      shiftId: json['shift'] as String,
+      runId: json['run'] as String?,
+      placeId: json['place'] as String?,
+      arrivedAt: DateTime.parse(json['arrived_at'] as String),
+      departedAt: departedAt == null ? null : DateTime.parse(departedAt),
+      version: json['version'] as int,
+    );
+  }
+}
