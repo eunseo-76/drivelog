@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:drivelog/core/api/api_client.dart';
 import 'package:drivelog/core/api/api_error.dart';
+import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/shift/shift_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +10,21 @@ class ShiftRepository {
   ShiftRepository(this._dio);
 
   final Dio _dio;
+
+  /// 진행 중인 근무. 없으면 null.
+  Future<Shift?> fetchOpen() async {
+    try {
+      final response = await _dio.get(
+        'shifts/',
+        queryParameters: {'open': 'true'},
+      );
+      return (response.data as List)
+          .map((item) => Shift.fromJson(item as Map<String, dynamic>))
+          .firstOrNull;
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
 
   /// 근무를 시작한다. 같은 id로 다시 보내면 서버가 기존 근무를 돌려준다.
   Future<Shift> start({
@@ -61,4 +77,11 @@ class ShiftRepository {
 
 final shiftRepositoryProvider = Provider<ShiftRepository>((ref) {
   return ShiftRepository(ref.watch(dioProvider));
+});
+
+/// 지금 계정의 진행 중인 근무. 계정이 바뀌면 다시 받는다.
+final currentShiftProvider = FutureProvider<Shift?>((ref) async {
+  final account = ref.watch(currentAccountProvider);
+  if (account == null) return null;
+  return ref.watch(shiftRepositoryProvider).fetchOpen();
 });

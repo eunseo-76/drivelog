@@ -90,6 +90,7 @@ class _ShiftStartScreenState extends ConsumerState<ShiftStartScreen> {
         arrivedAt: shift.startedAt,
       );
       if (!mounted) return;
+      ref.invalidate(currentShiftProvider);
       context.go('/shift/home');
     } on ApiError catch (e) {
       if (!mounted) return;
