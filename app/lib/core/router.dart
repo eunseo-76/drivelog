@@ -1,9 +1,10 @@
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/auth/landing_screen.dart';
+import 'package:drivelog/features/auth/login_screen.dart';
 import 'package:drivelog/features/shift/shift_start_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:drivelog/features/auth/login_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
@@ -32,9 +33,22 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/shift/start',
         builder: (context, state) => const ShiftStartScreen(),
       ),
+      GoRoute(
+        path: '/shift/home',
+        builder: (context, state) => const _ShiftHomePlaceholder(),
+      ),
     ],
   );
   ref.listen(accountsProvider, (_, _) => router.refresh());
   ref.onDispose(router.dispose);
   return router;
 });
+
+class _ShiftHomePlaceholder extends StatelessWidget {
+  const _ShiftHomePlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(body: Center(child: Text('운행 홈 (준비 중)')));
+  }
+}
