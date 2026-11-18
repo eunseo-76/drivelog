@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:drivelog/core/api/api_error.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/labeled_field.dart';
-import 'package:drivelog/core/widgets/primary_button.dart';
+import 'package:drivelog/core/widgets/submit_button.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/masters/master_models.dart';
 import 'package:drivelog/features/masters/masters_repository.dart';
@@ -156,16 +156,10 @@ class _ShiftStartScreenState extends ConsumerState<ShiftStartScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              if (_error != null) ...[
-                Text(
-                  _error!,
-                  style: const TextStyle(fontSize: 14, color: AppColors.error),
-                ),
-                const SizedBox(height: 12),
-              ],
-              PrimaryButton(
+              SubmitButton(
                 label: _loading ? '시작하는 중…' : '근무 시작',
                 onPressed: _selected == null || _loading ? null : _submit,
+                error: _error,
               ),
             ],
           ),
