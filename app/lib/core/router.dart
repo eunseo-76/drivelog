@@ -1,6 +1,7 @@
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/auth/landing_screen.dart';
 import 'package:drivelog/features/auth/login_screen.dart';
+import 'package:drivelog/features/cargo/pickup_screen.dart';
 import 'package:drivelog/features/shift/shift_home_screen.dart';
 import 'package:drivelog/features/shift/shift_models.dart';
 import 'package:drivelog/features/shift/shift_repository.dart';
@@ -37,6 +38,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/shift/home',
         builder: (context, state) => const ShiftHomeScreen(),
+      ),
+      GoRoute(
+        path: '/shift/pickup',
+        builder: (context, state) => const PickupScreen(),
       ),
     ],
   );

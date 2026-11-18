@@ -59,6 +59,8 @@ class CustomerLinkSerializer(serializers.ModelSerializer):
 class PlaceSerializer(serializers.ModelSerializer):
     """거래처. 도착 추천용 좌표와 인수용 고객사 칩"""
 
+    customer_links = CustomerLinkSerializer(many=True, read_only=True)
+
     class Meta:
         model = Place
         fields = [

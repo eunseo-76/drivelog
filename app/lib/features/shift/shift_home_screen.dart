@@ -11,6 +11,7 @@ import 'package:drivelog/features/shift/shift_models.dart';
 import 'package:drivelog/features/shift/shift_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 /// 운행 홈. 지금 어디 있는지, 몇 회차인지 보여 주고 출발·도착을 누른다.
@@ -359,9 +360,7 @@ class _PlaceGroup extends StatelessWidget {
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              child: Text(
-                place.shortName.isEmpty ? place.name : place.shortName,
-              ),
+              child: Text(place.label),
             );
           },
         ),
@@ -644,8 +643,11 @@ class _BottomActionsState extends ConsumerState<_BottomActions> {
           ],
           Row(
             children: [
-              const Expanded(
-                child: SecondaryButton(label: '인수', onPressed: null),
+              Expanded(
+                child: SecondaryButton(
+                  label: '인수',
+                  onPressed: () => context.push('/shift/pickup'),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(

@@ -9,20 +9,52 @@ class MastersRepository {
 
   final Dio _dio;
 
-  /// 사용 중인 차량만 돌려준다.
-  Future<List<Vehicle>> fetchVehicles() async {
+  /// 목록 API를 받아 모델로 바꾼다.
+  Future<List<T>> _fetchList<T>(
+    String path,
+    T Function(Map<String, dynamic>) fromJson,
+  ) async {
     try {
-      final response = await _dio.get('vehicles/');
+      final response = await _dio.get(path);
       return (response.data as List)
-          .map((item) => Vehicle.fromJson(item as Map<String, dynamic>))
-          .where((vehicle) => vehicle.active)
+          .map((item) => fromJson(item as Map<String, dynamic>))
           .toList();
     } on DioException catch (e) {
       throw ApiError.fromDio(e);
     }
   }
 
-  /// 설정값을 key → value 로 돌려준다.
+  /// 사용 중인 차량
+  Future<List<Vehicle>> fetchVehicles() async {
+    final vehicles = await _fetchList('vehicles/', Vehicle.fromJson);
+    return vehicles.where((vehicle) => vehicle.active).toList();
+  }
+
+  /// 사용 중인 거래처
+  Future<List<Place>> fetchPlaces() async {
+    final places = await _fetchList('places/', Place.fromJson);
+    return places.where((place) => place.active).toList();
+  }
+
+  /// 사용 중인 고객사
+  Future<List<Customer>> fetchCustomers() async {
+    final customers = await _fetchList('customers/', Customer.fromJson);
+    return customers.where((customer) => customer.active).toList();
+  }
+
+  /// 사용 중인 품목 (sort_order 순)
+  Future<List<ItemType>> fetchItemTypes() async {
+    final itemTypes = await _fetchList('item-types/', ItemType.fromJson);
+    return itemTypes.where((itemType) => itemType.active).toList();
+  }
+
+  /// 사용 중인 공정 (sort_order 순)
+  Future<List<Process>> fetchProcesses() async {
+    final processes = await _fetchList('processes/', Process.fromJson);
+    return processes.where((process) => process.active).toList();
+  }
+
+  /// 설정값 key → value
   Future<Map<String, String>> fetchSettings() async {
     try {
       final response = await _dio.get('settings/');
@@ -31,19 +63,6 @@ class MastersRepository {
         for (final item in items)
           item['key'] as String: item['value'] as String,
       };
-    } on DioException catch (e) {
-      throw ApiError.fromDio(e);
-    }
-  }
-
-  /// 사용 중인 거래처만 돌려준다.
-  Future<List<Place>> fetchPlaces() async {
-    try {
-      final response = await _dio.get('places/');
-      return (response.data as List)
-          .map((item) => Place.fromJson(item as Map<String, dynamic>))
-          .where((place) => place.active)
-          .toList();
     } on DioException catch (e) {
       throw ApiError.fromDio(e);
     }
@@ -66,7 +85,19 @@ final placesProvider = FutureProvider<List<Place>>((ref) {
   return ref.watch(mastersRepositoryProvider).fetchPlaces();
 });
 
-/// 기지. 거래처 중 is_base인 첫 곳. 없으면 null(관리자 설정 문제).
+final customersProvider = FutureProvider<List<Customer>>((ref) {
+  return ref.watch(mastersRepositoryProvider).fetchCustomers();
+});
+
+final itemTypesProvider = FutureProvider<List<ItemType>>((ref) {
+  return ref.watch(mastersRepositoryProvider).fetchItemTypes();
+});
+
+final processesProvider = FutureProvider<List<Process>>((ref) {
+  return ref.watch(mastersRepositoryProvider).fetchProcesses();
+});
+
+/// 거래처 중 is_base인 첫 곳. 없으면 관리자 설정 문제.
 final basePlaceProvider = FutureProvider<Place?>((ref) async {
   final places = await ref.watch(placesProvider.future);
   return places.where((place) => place.isBase).firstOrNull;
