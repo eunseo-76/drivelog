@@ -37,3 +37,18 @@ class Shift {
     );
   }
 }
+
+/// 이 시각에 시작하면 주간인지. 서버 shift_type_for와 같은 규칙.
+bool isDayShift(
+  DateTime at, {
+  required String dayStart,
+  required String nightStart,
+}) {
+  int minutesOf(String hhmm) {
+    final parts = hhmm.split(':');
+    return int.parse(parts[0]) * 60 + int.parse(parts[1]);
+  }
+
+  final now = at.hour * 60 + at.minute;
+  return minutesOf(dayStart) <= now && now < minutesOf(nightStart);
+}

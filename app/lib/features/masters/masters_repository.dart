@@ -21,6 +21,20 @@ class MastersRepository {
       throw ApiError.fromDio(e);
     }
   }
+
+  /// 설정값을 key → value 로 돌려준다.
+  Future<Map<String, String>> fetchSettings() async {
+    try {
+      final response = await _dio.get('settings/');
+      final items = (response.data as List).cast<Map<String, dynamic>>();
+      return {
+        for (final item in items)
+          item['key'] as String: item['value'] as String,
+      };
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
 }
 
 final mastersRepositoryProvider = Provider<MastersRepository>((ref) {
@@ -29,4 +43,8 @@ final mastersRepositoryProvider = Provider<MastersRepository>((ref) {
 
 final vehiclesProvider = FutureProvider<List<Vehicle>>((ref) {
   return ref.watch(mastersRepositoryProvider).fetchVehicles();
+});
+
+final settingsProvider = FutureProvider<Map<String, String>>((ref) {
+  return ref.watch(mastersRepositoryProvider).fetchSettings();
 });

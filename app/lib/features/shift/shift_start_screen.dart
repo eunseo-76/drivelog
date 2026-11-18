@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:drivelog/core/api/api_error.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/labeled_field.dart';
 import 'package:drivelog/core/widgets/primary_button.dart';
+import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/masters/master_models.dart';
 import 'package:drivelog/features/masters/masters_repository.dart';
+import 'package:drivelog/features/shift/shift_models.dart';
 import 'package:drivelog/features/shift/shift_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -103,6 +107,7 @@ class _ShiftStartScreenState extends ConsumerState<ShiftStartScreen> {
   @override
   Widget build(BuildContext context) {
     final vehicles = ref.watch(vehiclesProvider);
+    final name = ref.watch(currentAccountProvider)?.user.name ?? '';
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -110,6 +115,10 @@ class _ShiftStartScreenState extends ConsumerState<ShiftStartScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _DriverHeader(name: name),
+              const SizedBox(height: 4),
+              const _Clock(),
+              const SizedBox(height: 16),
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(
@@ -250,6 +259,149 @@ class _VehicleCard extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 맨 위 줄. 로그인한 기사, 다른 기사로 로그인, 설정.
+class _DriverHeader extends StatelessWidget {
+  const _DriverHeader({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        CircleAvatar(
+          radius: 15,
+          backgroundColor: AppColors.primary,
+          child: Text(
+            name.isEmpty ? '' : name.characters.first,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textOnPrimary,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          name,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(width: 8),
+        GestureDetector(
+          onTap: () => context.push('/login'),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Text(
+              '다른 기사로 로그인',
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+                decoration: TextDecoration.underline,
+              ),
+            ),
+          ),
+        ),
+        const Spacer(),
+        const IconButton(
+          onPressed: null,
+          icon: Icon(Icons.settings_outlined, color: AppColors.textSecondary),
+        ),
+      ],
+    );
+  }
+}
+
+/// 오늘 날짜와 지금 시각. 1분마다 바뀐다.
+class _Clock extends ConsumerStatefulWidget {
+  const _Clock();
+
+  @override
+  ConsumerState<_Clock> createState() => _ClockState();
+}
+
+class _ClockState extends ConsumerState<_Clock> {
+  late DateTime _now;
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _now = DateTime.now();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final now = DateTime.now();
+      if (now.minute != _now.minute) setState(() => _now = now);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = ref.watch(settingsProvider).value;
+    final dayStart = settings?['day_shift_start'];
+    final nightStart = settings?['night_shift_start'];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text.rich(
+          TextSpan(
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
+            ),
+            children: [
+              TextSpan(text: '${DateFormat('yyyy년 M월 d일').format(_now)} '),
+              TextSpan(
+                text: DateFormat('HH:mm').format(_now),
+                style: const TextStyle(fontSize: 22, letterSpacing: 0),
+              ),
+            ],
+          ),
+        ),
+        if (dayStart != null && nightStart != null) ...[
+          const SizedBox(height: 6),
+          _ShiftTypeChip(
+            isDay: isDayShift(_now, dayStart: dayStart, nightStart: nightStart),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// 주간·야간 칩
+class _ShiftTypeChip extends StatelessWidget {
+  const _ShiftTypeChip({required this.isDay});
+
+  final bool isDay;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.all(Radius.circular(12)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Text(
+          isDay ? '주간 근무' : '야간 근무',
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textOnPrimary,
           ),
         ),
       ),

@@ -68,10 +68,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final canPop = context.canPop();
     return Scaffold(
+      appBar: canPop ? AppBar() : null,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 64, 24, 28),
+          padding: EdgeInsets.fromLTRB(24, canPop ? 8 : 64, 24, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
