@@ -31,6 +31,10 @@ Content-Type: application/json
     "start_km": 152500
 }
 
+### 2-1. 진행 중인 근무 (없으면 [])
+GET {{host}}/shifts/?open=true
+Authorization: Token {{login.response.body.token}}
+
 ### 3. 도착: 기지
 # @name stopBase
 POST {{host}}/stops/

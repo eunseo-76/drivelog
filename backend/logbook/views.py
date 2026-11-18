@@ -65,7 +65,10 @@ class ShiftViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
     permission_classes = [LogbookPermissions]
 
     def get_queryset(self):
-        return Shift.objects.filter(driver=self.request.user).select_related("vehicle")
+        shifts = Shift.objects.filter(driver=self.request.user).select_related("vehicle")
+        if self.request.query_params.get("open") == "true":
+            shifts = shifts.filter(ended_at__isnull=True)
+        return shifts
 
     def create(self, request):
         data = _validated(ShiftStartInput, request)
