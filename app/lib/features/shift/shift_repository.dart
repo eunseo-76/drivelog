@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:drivelog/core/api/api_client.dart';
 import 'package:drivelog/core/api/api_error.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
+import 'package:drivelog/features/masters/master_models.dart';
 import 'package:drivelog/features/shift/shift_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -102,6 +103,21 @@ class ShiftRepository {
     } on DioException catch (e) {
       throw ApiError.fromDio(e);
     }
+  }
+
+  /// 근무 시작 직후 기지 도착 (ADR 0006). 도착 시각 = 근무 시작 시각.
+  Future<Stop> arriveAtBase({
+    required String id,
+    required Shift shift,
+    required Place base,
+  }) {
+    return arrive(
+      id: id,
+      shiftId: shift.id,
+      placeId: base.id,
+      arriveSource: 'manual',
+      arrivedAt: shift.startedAt,
+    );
   }
 }
 

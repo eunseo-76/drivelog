@@ -71,7 +71,7 @@ class _ShiftStartScreenState extends ConsumerState<ShiftStartScreen> {
       _error = null;
     });
     try {
-      final base = await _findBase();
+      final base = await ref.read(basePlaceProvider.future);
       if (!mounted) return;
       if (base == null) {
         setState(() => _error = '기지가 등록되어 있지 않습니다. 관리자에게 문의하세요.');
@@ -84,13 +84,7 @@ class _ShiftStartScreenState extends ConsumerState<ShiftStartScreen> {
         startedAt: DateTime.now(),
         startKm: km,
       );
-      await repository.arrive(
-        id: _stopId,
-        shiftId: shift.id,
-        placeId: base.id,
-        arriveSource: 'manual',
-        arrivedAt: shift.startedAt,
-      );
+      await repository.arriveAtBase(id: _stopId, shift: shift, base: base);
       if (!mounted) return;
       ref.invalidate(currentShiftProvider);
       context.go('/shift/home');
@@ -105,12 +99,6 @@ class _ShiftStartScreenState extends ConsumerState<ShiftStartScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
-  }
-
-  /// 거래처 중 기지. 근무 시작 직후 기지 도착을 기록할 때 쓴다.
-  Future<Place?> _findBase() async {
-    final places = await ref.read(placesProvider.future);
-    return places.where((place) => place.isBase).firstOrNull;
   }
 
   String _messageFor(ApiError error) {

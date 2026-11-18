@@ -1,3 +1,4 @@
+import 'package:drivelog/core/api/api_error.dart';
 import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/settings_button.dart';
@@ -8,6 +9,7 @@ import 'package:drivelog/features/shift/shift_models.dart';
 import 'package:drivelog/features/shift/shift_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 /// 운행 홈. 지금 어디 있는지, 몇 회차인지 보여 주고 출발·도착을 누른다.
 class ShiftHomeScreen extends ConsumerWidget {
@@ -142,7 +144,7 @@ class _StatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stop = progress.lastStop;
-    if (stop == null) return const SizedBox.shrink();
+    if (stop == null) return _BaseStopRecovery(shift: progress.shift);
     final place = places.where((p) => p.id == stop.placeId).firstOrNull;
     final arrivedAt = formatTime(stop.arrivedAt);
 
@@ -197,6 +199,66 @@ class _StatusCard extends StatelessWidget {
             ),
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// 정차 없는 근무 복구 (ADR 0006). 기지 도착을 다시 보낸다.
+class _BaseStopRecovery extends ConsumerStatefulWidget {
+  const _BaseStopRecovery({required this.shift});
+
+  final Shift shift;
+
+  @override
+  ConsumerState<_BaseStopRecovery> createState() => _BaseStopRecoveryState();
+}
+
+class _BaseStopRecoveryState extends ConsumerState<_BaseStopRecovery> {
+  final _stopId = const Uuid().v4();
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _send();
+  }
+
+  Future<void> _send() async {
+    try {
+      final base = await ref.read(basePlaceProvider.future);
+      if (base == null) {
+        if (mounted) {
+          setState(() => _error = '기지가 등록되어 있지 않습니다. 관리자에게 문의하세요.');
+        }
+        return;
+      }
+      await ref
+          .read(shiftRepositoryProvider)
+          .arriveAtBase(id: _stopId, shift: widget.shift, base: base);
+      if (!mounted) return;
+      ref.invalidate(shiftProgressProvider);
+    } on ApiError {
+      if (mounted) setState(() => _error = '기지 도착을 기록하지 못했습니다.');
+    }
+  }
+
+  void _retry() {
+    setState(() => _error = null);
+    _send();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final error = _error;
+    if (error == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(error, style: const TextStyle(color: AppColors.error)),
+        TextButton(onPressed: _retry, child: const Text('다시 시도')),
       ],
     );
   }

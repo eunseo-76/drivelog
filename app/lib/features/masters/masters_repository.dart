@@ -65,3 +65,9 @@ final settingsProvider = FutureProvider<Map<String, String>>((ref) {
 final placesProvider = FutureProvider<List<Place>>((ref) {
   return ref.watch(mastersRepositoryProvider).fetchPlaces();
 });
+
+/// 기지. 거래처 중 is_base인 첫 곳. 없으면 null(관리자 설정 문제).
+final basePlaceProvider = FutureProvider<Place?>((ref) async {
+  final places = await ref.watch(placesProvider.future);
+  return places.where((place) => place.isBase).firstOrNull;
+});
