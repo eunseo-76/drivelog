@@ -135,6 +135,34 @@ class ShiftRepository {
       throw ApiError.fromDio(e);
     }
   }
+
+  /// 정차 장소를 고친다. 그 사이 다른 곳에서 고쳤으면 409 version_conflict.
+  Future<Stop> changeStopPlace({
+    required Stop stop,
+    required String placeId,
+  }) async {
+    try {
+      final response = await _dio.patch(
+        'stops/${stop.id}/',
+        data: {'version': stop.version, 'place': placeId},
+      );
+      return Stop.fromJson(response.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
+
+  /// 정차를 지운다(도착 취소).
+  Future<void> deleteStop(Stop stop) async {
+    try {
+      await _dio.delete(
+        'stops/${stop.id}/',
+        queryParameters: {'version': stop.version},
+      );
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
 }
 
 final shiftRepositoryProvider = Provider<ShiftRepository>((ref) {

@@ -38,6 +38,8 @@ class ShiftHomeScreen extends ConsumerWidget {
   }
 }
 
+enum _Panel { main, arrive, fix }
+
 class _HomeBody extends ConsumerStatefulWidget {
   const _HomeBody({required this.progress});
 
@@ -48,7 +50,7 @@ class _HomeBody extends ConsumerStatefulWidget {
 }
 
 class _HomeBodyState extends ConsumerState<_HomeBody> {
-  bool _choosingPlace = false;
+  _Panel _panel = _Panel.main;
 
   @override
   Widget build(BuildContext context) {
@@ -70,17 +72,25 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
       children: [
         _Header(subtitle: '$vehicleText · $name', title: title),
         Expanded(
-          child: _choosingPlace
-              ? _ArrivalPicker(
-                  shift: progress.shift,
-                  places: places,
-                  onClose: () => setState(() => _choosingPlace = false),
-                )
-              : _MainArea(
-                  progress: progress,
-                  places: places,
-                  onArrive: () => setState(() => _choosingPlace = true),
-                ),
+          child: switch (_panel) {
+            _Panel.main => _MainArea(
+              progress: progress,
+              places: places,
+              onArrive: () => setState(() => _panel = _Panel.arrive),
+              onFix: () => setState(() => _panel = _Panel.fix),
+            ),
+            _Panel.arrive => _PlacePicker(
+              shift: progress.shift,
+              places: places,
+              onClose: () => setState(() => _panel = _Panel.main),
+            ),
+            _Panel.fix => _PlacePicker(
+              shift: progress.shift,
+              places: places,
+              fixing: progress.lastStop,
+              onClose: () => setState(() => _panel = _Panel.main),
+            ),
+          },
         ),
       ],
     );
@@ -93,11 +103,13 @@ class _MainArea extends StatelessWidget {
     required this.progress,
     required this.places,
     required this.onArrive,
+    required this.onFix,
   });
 
   final ShiftProgress progress;
   final List<Place> places;
   final VoidCallback onArrive;
+  final VoidCallback onFix;
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +120,11 @@ class _MainArea extends StatelessWidget {
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
-            child: _StatusCard(progress: progress, places: places),
+            child: _StatusCard(
+              progress: progress,
+              places: places,
+              onFix: onFix,
+            ),
           ),
         ),
         if (stop != null && stop.departedAt == null)
@@ -123,64 +139,102 @@ class _MainArea extends StatelessWidget {
   }
 }
 
-/// 도착 장소 고르기(설계서 05). 고르면 바로 도착을 기록한다.
-class _ArrivalPicker extends ConsumerStatefulWidget {
-  const _ArrivalPicker({
+/// 도착 장소 고르기(설계서 05). 고르면 바로 기록한다.
+/// [fixing]이 있으면 그 정차의 장소를 고치거나 도착을 취소한다(여기가 아닙니다).
+class _PlacePicker extends ConsumerStatefulWidget {
+  const _PlacePicker({
     required this.shift,
     required this.places,
     required this.onClose,
+    this.fixing,
   });
 
   final Shift shift;
   final List<Place> places;
   final VoidCallback onClose;
+  final Stop? fixing;
 
   @override
-  ConsumerState<_ArrivalPicker> createState() => _ArrivalPickerState();
+  ConsumerState<_PlacePicker> createState() => _PlacePickerState();
 }
 
-class _ArrivalPickerState extends ConsumerState<_ArrivalPicker> {
+class _PlacePickerState extends ConsumerState<_PlacePicker> {
   final _stopId = const Uuid().v4();
   final _arrivedAt = DateTime.now();
   bool _loading = false;
   String? _error;
 
-  Future<void> _arrive(Place place) async {
+  Future<void> _pick(Place place) {
+    final repository = ref.read(shiftRepositoryProvider);
+    final fixing = widget.fixing;
+    return _run(
+      () => fixing == null
+          ? repository.arrive(
+              id: _stopId,
+              shiftId: widget.shift.id,
+              placeId: place.id,
+              arriveSource: 'manual',
+              arrivedAt: _arrivedAt,
+            )
+          : repository.changeStopPlace(stop: fixing, placeId: place.id),
+    );
+  }
+
+  Future<void> _cancelArrival() {
+    final repository = ref.read(shiftRepositoryProvider);
+    return _run(() => repository.deleteStop(widget.fixing!));
+  }
+
+  /// 요청을 보내고, 새 상태를 받은 뒤 닫는다. 실패하면 안내 문구.
+  Future<void> _run(Future<Object?> Function() request) async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      await ref
-          .read(shiftRepositoryProvider)
-          .arrive(
-            id: _stopId,
-            shiftId: widget.shift.id,
-            placeId: place.id,
-            arriveSource: 'manual',
-            arrivedAt: _arrivedAt,
-          );
+      try {
+        await request();
+      } on ApiError catch (e) {
+        // 이미 지워진 정차를 다시 지우려 한 것: 원하던 결과
+        if (e.statusCode != 404) rethrow;
+      }
       ref.invalidate(shiftProgressProvider);
       await ref.read(shiftProgressProvider.future);
       if (!mounted) return;
       widget.onClose();
     } on ApiError catch (e) {
       if (!mounted) return;
-      setState(
-        () => _error = e.kind == ApiErrorKind.network
-            ? '서버에 연결할 수 없습니다. 다시 골라 주세요.'
-            : '잠시 후 다시 시도해 주세요.',
-      );
+      if (e.hasCode('version_conflict')) ref.invalidate(shiftProgressProvider);
+      setState(() => _error = _messageFor(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
+  String _messageFor(ApiError error) {
+    if (error.kind == ApiErrorKind.network) {
+      return '서버에 연결할 수 없습니다. 다시 골라 주세요.';
+    }
+    if (error.hasCode('version_conflict')) {
+      return '다른 곳에서 고친 기록입니다. 다시 확인해 주세요.';
+    }
+    if (error.hasCode('stop_has_cargo_events')) {
+      return '인수·인계 기록이 있어 도착을 취소할 수 없습니다.';
+    }
+    if (error.hasCode('base_change_not_allowed')) {
+      return '기지와 다른 장소 사이로는 바꿀 수 없습니다. 관리자에게 문의하세요.';
+    }
+    return '잠시 후 다시 시도해 주세요.';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final others = widget.places.where((p) => !p.isBase).toList();
+    final fixing = widget.fixing;
+    final others = widget.places
+        .where((p) => !p.isBase && p.id != fixing?.placeId)
+        .toList();
     final bases = widget.places.where((p) => p.isBase).toList();
-    final onPick = _loading ? null : _arrive;
+    final onPick = _loading ? null : _pick;
     final error = _error;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -191,14 +245,43 @@ class _ArrivalPickerState extends ConsumerState<_ArrivalPicker> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  '도착 장소',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                Text(
+                  fixing == null ? '도착 장소' : '어디에 도착했나요?',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 _PlaceGroup(title: '자주 가는 곳', places: others, onPick: onPick),
                 const SizedBox(height: 18),
-                _PlaceGroup(title: '기지', places: bases, onPick: onPick),
+                if (fixing == null)
+                  _PlaceGroup(title: '기지', places: bases, onPick: onPick)
+                else ...[
+                  const Text(
+                    '아직 이동 중이라면',
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 52,
+                    child: OutlinedButton(
+                      onPressed: _loading ? null : _cancelArrival,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.textPrimary,
+                        side: const BorderSide(color: AppColors.border),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      child: const Text('도착 기록 지우기'),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -353,10 +436,15 @@ class _Header extends StatelessWidget {
 
 /// 지금 상태: 기지에 있음 / 도착함 / 이동 중.
 class _StatusCard extends StatelessWidget {
-  const _StatusCard({required this.progress, required this.places});
+  const _StatusCard({
+    required this.progress,
+    required this.places,
+    required this.onFix,
+  });
 
   final ShiftProgress progress;
   final List<Place> places;
+  final VoidCallback onFix;
 
   @override
   Widget build(BuildContext context) {
@@ -368,6 +456,7 @@ class _StatusCard extends StatelessWidget {
     final String label;
     String? suffix;
     String? detail;
+    var canFix = false;
     if (stop.departedAt != null) {
       label = '이동 중';
       suffix = '에서 출발';
@@ -380,6 +469,7 @@ class _StatusCard extends StatelessWidget {
     } else {
       label = '도착함';
       detail = '$arrivedAt 도착';
+      canFix = true;
     }
 
     return Column(
@@ -408,12 +498,20 @@ class _StatusCard extends StatelessWidget {
         ),
         if (detail != null) ...[
           const SizedBox(height: 6),
-          Text(
-            detail,
-            style: const TextStyle(
-              fontSize: 15,
-              color: AppColors.textSecondary,
-            ),
+          Row(
+            children: [
+              Text(
+                detail,
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              if (canFix) ...[
+                const SizedBox(width: 10),
+                _PillButton(label: '여기가 아닙니다', onPressed: onFix),
+              ],
+            ],
           ),
         ],
       ],
@@ -560,6 +658,30 @@ class _BottomActionsState extends ConsumerState<_BottomActions> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 작은 둥근 회색 버튼(여기가 아닙니다 등).
+class _PillButton extends StatelessWidget {
+  const _PillButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.fill,
+        foregroundColor: AppColors.textPrimary,
+        minimumSize: const Size(0, 32),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(fontSize: 13),
+      ),
+      child: Text(label),
     );
   }
 }
