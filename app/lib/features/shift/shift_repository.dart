@@ -120,6 +120,23 @@ class ShiftRepository {
     );
   }
 
+  /// 근무를 끝낸다. 열린 정차와 회차는 서버가 같은 시각으로 닫는다.
+  Future<Shift> end({
+    required String shiftId,
+    required DateTime endedAt,
+    required int endKm,
+  }) async {
+    try {
+      final response = await _dio.post(
+        'shifts/$shiftId/end/',
+        data: {'ended_at': endedAt.toUtc().toIso8601String(), 'end_km': endKm},
+      );
+      return Shift.fromJson(response.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
+
   /// 출발을 기록한다. 기지에서 출발하면 서버가 새 회차를 시작한다.
   Future<Stop> depart({
     required String stopId,

@@ -425,7 +425,7 @@ class _Header extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 OutlinedButton(
-                  onPressed: null,
+                  onPressed: () => context.push('/shift/end'),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 32),
                     padding: const EdgeInsets.symmetric(horizontal: 10),
