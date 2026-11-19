@@ -24,10 +24,8 @@ final logbookRepositoryProvider = Provider<LogbookRepository>((ref) {
   return LogbookRepository(ref.watch(dioProvider));
 });
 
-/// 근무 id별 운행 기록.
-final shiftLogbookProvider = FutureProvider.family<ShiftLogbook, String>((
-  ref,
-  shiftId,
-) {
-  return ref.watch(logbookRepositoryProvider).fetch(shiftId);
-});
+/// 근무 id별 운행 기록. 화면을 떠나면 버려서, 다시 들어오면 새로 받는다.
+final shiftLogbookProvider = FutureProvider.autoDispose
+    .family<ShiftLogbook, String>((ref, shiftId) {
+      return ref.watch(logbookRepositoryProvider).fetch(shiftId);
+    });

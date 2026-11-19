@@ -6,3 +6,10 @@ final _number = NumberFormat('#,###');
 String formatTime(DateTime at) => _time.format(at.toLocal());
 
 String formatNumber(int value) => _number.format(value);
+
+/// 화면에 보이는 HH:MM끼리 뺀 분. 15:18:50 → 15:20:10은 2분. 표시용.
+int minutesBetween(DateTime from, DateTime to) {
+  DateTime floor(DateTime t) =>
+      DateTime(t.year, t.month, t.day, t.hour, t.minute);
+  return floor(to.toLocal()).difference(floor(from.toLocal())).inMinutes;
+}

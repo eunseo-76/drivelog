@@ -411,7 +411,8 @@ class _Header extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SettingsButton(),
+                // 설정 화면(27)이 생기기 전까지 임시로 내 기록으로 간다
+                SettingsButton(onPressed: () => context.push('/records')),
               ],
             ),
             Row(

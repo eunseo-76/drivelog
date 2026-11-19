@@ -6,6 +6,7 @@ import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/labeled_field.dart';
 import 'package:drivelog/core/widgets/submit_button.dart';
 import 'package:drivelog/core/widgets/secondary_button.dart';
+import 'package:drivelog/core/widgets/stat_row.dart';
 import 'package:drivelog/features/cargo/cargo_models.dart';
 import 'package:drivelog/features/cargo/cargo_repository.dart';
 import 'package:drivelog/features/cargo/loaded_cargo_tile.dart';
@@ -210,59 +211,12 @@ class _SummaryRow extends ConsumerWidget {
     final progress = ref.watch(shiftProgressProvider).value;
     final cargos = ref.watch(shiftCargosProvider).value;
     if (progress == null || cargos == null) return const SizedBox(height: 72);
-    final summary = ShiftSummary.from(progress, cargos);
-    return Row(
-      children: [
-        _SummaryCell(value: formatNumber(summary.runs), label: '회차'),
-        const SizedBox(width: 8),
-        _SummaryCell(value: '${formatNumber(summary.pickups)}건', label: '인수'),
-        const SizedBox(width: 8),
-        _SummaryCell(value: '${formatNumber(summary.dropoffs)}건', label: '인계'),
-        const SizedBox(width: 8),
-        _SummaryCell(value: formatNumber(summary.productLots), label: '제품 LOT'),
-      ],
+    final summary = ShiftSummary.count(
+      runs: progress.runs,
+      stops: progress.stops,
+      cargos: cargos,
     );
-  }
-}
-
-class _SummaryCell extends StatelessWidget {
-  const _SummaryCell({required this.value, required this.label});
-
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppColors.fill,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    return StatRow(items: summary.stats);
   }
 }
 

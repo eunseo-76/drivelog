@@ -12,7 +12,7 @@ class RunView {
     required this.run,
     required this.stops,
     required this.records,
-    required this.gapToNext,
+    required this.nextStartedAt,
   });
 
   /// 1부터
@@ -25,15 +25,13 @@ class RunView {
   /// 이 회차의 인수·인계 (시각 순)
   final List<RunRecord> records;
 
-  /// 다음 회차 시작까지. 마지막 회차이거나 진행 중이면 null
-  final Duration? gapToNext;
+  /// 다음 회차의 시작 시각. 마지막 회차면 null
+  final DateTime? nextStartedAt;
 
   bool get isOpen => run.endedAt == null;
 
   /// 공차 회차
   bool get isEmpty => records.isEmpty;
-
-  Duration? get duration => run.endedAt?.difference(run.startedAt);
 
   /// 이 회차에서 인수·인계한 물건 (중복 없이, 처음 기록된 순)
   List<Cargo> get cargos {
@@ -108,8 +106,6 @@ RunView _buildRun({
     run: run,
     stops: [?start, ...middle, ?end],
     records: records.where(belongs).toList(),
-    gapToNext: endedAt == null || next == null
-        ? null
-        : next.startedAt.difference(endedAt),
+    nextStartedAt: next?.startedAt,
   );
 }
