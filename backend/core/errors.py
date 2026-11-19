@@ -7,6 +7,7 @@ class ErrorCode(StrEnum):
     DEFAULT_CUSTOMER_NOT_LINKED = "default_customer_not_linked"
     INVALID_TIME_FORMAT = "invalid_time_format"
     INVALID_VERSION_FORMAT = "invalid_version_format"
+    INVALID_NUMBER_FORMAT = "invalid_number_format"
     SHIFT_OVERLAP = "shift_overlap"
     OUTSIDE_SHIFT_TIME = "outside_shift_time"
     SHIFT_MISMATCH = "shift_mismatch"
