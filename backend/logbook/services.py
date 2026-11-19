@@ -159,6 +159,24 @@ def end_shift(*, shift, ended_at, end_km):
 
 
 @transaction.atomic
+def cancel_shift(*, user, shift, version):
+    """아무것도 하지 않은 근무를 취소한다. 근무와 그 정차를 함께 지운다(ADR 0010)."""
+    _check_shift_open(shift)
+    has_records = (
+        Run.objects.filter(shift=shift).exists()
+        or CargoEvent.objects.filter(stop__shift=shift).exists()
+    )
+    if has_records:
+        raise ValidationError(
+            "출발했거나 인수·인계한 근무는 취소할 수 없습니다.",
+            code=ErrorCode.SHIFT_HAS_RECORDS,
+        )
+    _apply_delete(shift, user=user, version=version)
+    for stop in Stop.objects.filter(shift=shift):
+        stop.soft_delete(user)
+
+
+@transaction.atomic
 def edit_shift(*, shift, version, **changes):
     """근무의 km를 고친다. 시작·종료 시각은 아직 못 고친다(회차 재계산과 함께 나중에)."""
     if "end_km" in changes and shift.ended_at is None:

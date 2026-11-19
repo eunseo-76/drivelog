@@ -33,3 +33,4 @@ class ErrorCode(StrEnum):
     STOP_NOT_DEPARTED = "stop_not_departed"
     SHIFT_NOT_ENDED = "shift_not_ended"
     END_KM_BELOW_START = "end_km_below_start"
+    SHIFT_HAS_RECORDS = "shift_has_records"

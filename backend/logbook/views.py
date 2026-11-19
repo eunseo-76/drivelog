@@ -89,6 +89,11 @@ class ShiftViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
         shift = services.edit_shift(shift=self.get_object(), **data)
         return Response(ShiftSerializer(shift).data)
 
+    def destroy(self, request, pk=None):
+        version = _validated_query(VersionInput, request)["version"]
+        services.cancel_shift(user=request.user, shift=self.get_object(), version=version)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 class StopViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     """정차. 자기 근무의 정차만 보고, 도착/출발한다."""
