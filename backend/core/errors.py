@@ -32,3 +32,4 @@ class ErrorCode(StrEnum):
     STOP_HAS_CARGO_EVENTS = "stop_has_cargo_events"
     STOP_NOT_DEPARTED = "stop_not_departed"
     SHIFT_NOT_ENDED = "shift_not_ended"
+    END_KM_BELOW_START = "end_km_below_start"

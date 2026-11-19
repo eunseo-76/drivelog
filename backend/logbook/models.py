@@ -60,6 +60,8 @@ class Shift(RecordModel):
             models.CheckConstraint(
                 condition=Q(end_km__isnull=True) | Q(end_km__gte=F("start_km")),
                 name="shifts_end_km_gte_start_km",
+                violation_error_code=ErrorCode.END_KM_BELOW_START,
+                violation_error_message="종료 km가 시작 km보다 작습니다.",
             ),
             models.CheckConstraint(
                 condition=Q(ended_at__isnull=True) | Q(ended_at__gte=F("started_at")),
