@@ -3,6 +3,8 @@ import 'package:drivelog/features/auth/landing_screen.dart';
 import 'package:drivelog/features/auth/login_screen.dart';
 import 'package:drivelog/features/cargo/pickup_screen.dart';
 import 'package:drivelog/features/logbook/my_records_screen.dart';
+import 'package:drivelog/features/logbook/run_detail_screen.dart';
+import 'package:drivelog/features/logbook/shift_runs_screen.dart';
 import 'package:drivelog/features/settings/settings_screen.dart';
 import 'package:drivelog/features/shift/shift_end_screen.dart';
 import 'package:drivelog/features/shift/shift_home_screen.dart';
@@ -53,6 +55,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/records',
         builder: (context, state) => const MyRecordsScreen(),
+      ),
+      GoRoute(
+        path: '/logbook/:shiftId',
+        builder: (context, state) =>
+            ShiftRunsScreen(shiftId: state.pathParameters['shiftId']!),
+      ),
+      GoRoute(
+        path: '/logbook/:shiftId/runs/:runId',
+        builder: (context, state) => RunDetailScreen(
+          shiftId: state.pathParameters['shiftId']!,
+          runId: state.pathParameters['runId']!,
+        ),
       ),
       GoRoute(
         path: '/settings',

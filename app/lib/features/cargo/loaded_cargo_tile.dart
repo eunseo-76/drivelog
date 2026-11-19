@@ -78,3 +78,28 @@ String cargoTitle(
   if (qty != null) parts.add('${formatNumber(qty)} $unit');
   return parts.join(' · ');
 }
+
+/// 4 LOT, 2종처럼 단위를 붙인다.
+String amountText(int n, String unit) => unit == 'LOT' ? '$n LOT' : '$n$unit';
+
+/// 기록 제목. 일부 인계는 내린 양, 그 밖에는 물건 전체.
+String recordTitle(
+  Cargo cargo,
+  CargoEvent event,
+  ItemType? itemType,
+  Process? process,
+) {
+  final name = process?.name ?? itemType?.name ?? '';
+  final unit = cargo.lotCount != null ? 'LOT' : itemType?.unit ?? '';
+  if (event.kind == 'partial_dropoff') {
+    final amount = event.lotCount ?? event.qty;
+    if (amount != null) return '$name ${amountText(amount, unit)}';
+  }
+  final partials = cargo.events.where((e) => e.kind == 'partial_dropoff');
+  final total = cargo.lotCount ?? cargo.qty;
+  if (event.kind == 'dropoff' && partials.isNotEmpty && total != null) {
+    final done = partials.fold(0, (sum, e) => sum + (e.lotCount ?? e.qty ?? 0));
+    return '$name 나머지 ${amountText(total - done, unit)}';
+  }
+  return cargoTitle(cargo, itemType, process, showRemaining: false);
+}

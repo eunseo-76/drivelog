@@ -2,6 +2,7 @@ import 'package:drivelog/core/api/api_error.dart';
 import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/customer_chip.dart';
+import 'package:drivelog/core/widgets/kind_tag.dart';
 import 'package:drivelog/core/widgets/number_stepper.dart';
 import 'package:drivelog/core/widgets/primary_button.dart';
 import 'package:drivelog/core/widgets/secondary_button.dart';
@@ -1058,7 +1059,7 @@ class _RecordedHere extends ConsumerWidget {
             customer: customers
                 .where((c) => c.id == cargo.customerId)
                 .firstOrNull,
-            title: _recordTitle(
+            title: recordTitle(
               cargo,
               event,
               itemTypes.where((i) => i.id == cargo.itemTypeId).firstOrNull,
@@ -1095,7 +1096,7 @@ class _RecordRowState extends ConsumerState<_RecordRow> {
 
   Future<void> _cancel() async {
     final event = widget.event;
-    final kindLabel = _kindLabel(event.kind);
+    final kind = kindLabel(event.kind);
     final hasDropOff = widget.cargo.events.any((e) => !e.isPickup);
     final message = event.isPickup
         ? hasDropOff
@@ -1105,7 +1106,7 @@ class _RecordRowState extends ConsumerState<_RecordRow> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('${widget.title} $kindLabel을 취소할까요?'),
+        title: Text('${widget.title} $kind을 취소할까요?'),
         content: Text(message),
         actions: [
           TextButton(
@@ -1114,7 +1115,7 @@ class _RecordRowState extends ConsumerState<_RecordRow> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text('$kindLabel 취소'),
+            child: Text('$kind 취소'),
           ),
         ],
       ),
@@ -1161,7 +1162,6 @@ class _RecordRowState extends ConsumerState<_RecordRow> {
   Widget build(BuildContext context) {
     final event = widget.event;
     final customer = widget.customer;
-    final tag = event.isPickup ? AppColors.pickupTag : AppColors.dropoffTag;
     final error = _error;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -1170,26 +1170,7 @@ class _RecordRowState extends ConsumerState<_RecordRow> {
         children: [
           Row(
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: tag.bg,
-                  borderRadius: BorderRadius.circular(5),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
-                  ),
-                  child: Text(
-                    _kindLabel(event.kind),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: tag.text,
-                    ),
-                  ),
-                ),
-              ),
+              KindTag(kind: event.kind),
               const SizedBox(width: 8),
               if (customer != null) ...[
                 CustomerChip(label: customer.shortName, color: customer.color),
@@ -1226,12 +1207,6 @@ class _RecordRowState extends ConsumerState<_RecordRow> {
   }
 }
 
-String _kindLabel(String kind) => switch (kind) {
-  'pickup' => '인수',
-  'partial_dropoff' => '일부 인계',
-  _ => '인계',
-};
-
 /// 일부 인계 수 고르기. 고른 수를 돌려준다.
 class _PartialSheet extends StatefulWidget {
   const _PartialSheet({
@@ -1267,7 +1242,7 @@ class _PartialSheetState extends State<_PartialSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              '남은 ${_amount(widget.remaining, widget.unit)}',
+              '남은 ${amountText(widget.remaining, widget.unit)}',
               style: const TextStyle(fontSize: 14, color: AppColors.textMuted),
             ),
             const SizedBox(height: 16),
@@ -1278,7 +1253,7 @@ class _PartialSheetState extends State<_PartialSheet> {
             ),
             const SizedBox(height: 16),
             PrimaryButton(
-              label: all ? '전부 인계' : '${_amount(_value, widget.unit)} 인계',
+              label: all ? '전부 인계' : '${amountText(_value, widget.unit)} 인계',
               onPressed: () => Navigator.pop(context, _value),
             ),
           ],
@@ -1286,29 +1261,4 @@ class _PartialSheetState extends State<_PartialSheet> {
       ),
     );
   }
-}
-
-/// 4 LOT, 2종처럼 단위를 붙인다.
-String _amount(int n, String unit) => unit == 'LOT' ? '$n LOT' : '$n$unit';
-
-/// 기록 제목. 일부 인계는 내린 양, 그 밖에는 물건 전체.
-String _recordTitle(
-  Cargo cargo,
-  CargoEvent event,
-  ItemType? itemType,
-  Process? process,
-) {
-  final name = process?.name ?? itemType?.name ?? '';
-  final unit = cargo.lotCount != null ? 'LOT' : itemType?.unit ?? '';
-  if (event.kind == 'partial_dropoff') {
-    final amount = event.lotCount ?? event.qty;
-    if (amount != null) return '$name ${_amount(amount, unit)}';
-  }
-  final partials = cargo.events.where((e) => e.kind == 'partial_dropoff');
-  final total = cargo.lotCount ?? cargo.qty;
-  if (event.kind == 'dropoff' && partials.isNotEmpty && total != null) {
-    final done = partials.fold(0, (sum, e) => sum + (e.lotCount ?? e.qty ?? 0));
-    return '$name 나머지 ${_amount(total - done, unit)}';
-  }
-  return cargoTitle(cargo, itemType, process, showRemaining: false);
 }
