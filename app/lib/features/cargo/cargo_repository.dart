@@ -25,6 +25,45 @@ class CargoRepository {
     }
   }
 
+  /// 이 근무에서 인수나 인계가 있었던 물건. 기록 목록을 함께 받는다.
+  Future<List<Cargo>> fetchShiftCargos(String shiftId) async {
+    try {
+      final response = await _dio.get(
+        'cargos/',
+        queryParameters: {'shift': shiftId},
+      );
+      return (response.data as List)
+          .map((item) => Cargo.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
+
+  /// 인수 취소. 물건과 그 물건의 인계 기록까지 지운다.
+  Future<void> cancelPickUp(Cargo cargo) async {
+    try {
+      await _dio.delete(
+        'cargos/${cargo.id}/',
+        queryParameters: {'version': cargo.version},
+      );
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
+
+  /// 인계 취소. 물건은 다시 실린 물건이 된다.
+  Future<void> cancelDropOff(CargoEvent event) async {
+    try {
+      await _dio.delete(
+        'cargo-events/${event.id}/',
+        queryParameters: {'version': event.version},
+      );
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
+
   /// 인수. 물건과 인수 기록을 함께 만든다. 같은 id로 다시 보내면 200.
   Future<void> pickUp({
     required String id,
@@ -102,3 +141,16 @@ final loadedCargosProvider = FutureProvider<List<Cargo>>((ref) async {
   if (shift == null) return const [];
   return ref.watch(cargoRepositoryProvider).fetchLoaded(shift.vehicleId);
 });
+
+/// 진행 중인 근무에서 인수·인계한 물건. 근무가 없으면 빈 목록.
+final shiftCargosProvider = FutureProvider<List<Cargo>>((ref) async {
+  final shift = await ref.watch(currentShiftProvider.future);
+  if (shift == null) return const [];
+  return ref.watch(cargoRepositoryProvider).fetchShiftCargos(shift.id);
+});
+
+/// 인수·인계·취소 뒤에 물건 목록 둘을 새로 받는다.
+void refreshCargos(WidgetRef ref) {
+  ref.invalidate(loadedCargosProvider);
+  ref.invalidate(shiftCargosProvider);
+}

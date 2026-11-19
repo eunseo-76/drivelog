@@ -2,6 +2,7 @@ import 'package:drivelog/core/api/api_error.dart';
 import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/cargo_tile.dart';
+import 'package:drivelog/core/widgets/customer_chip.dart';
 import 'package:drivelog/core/widgets/primary_button.dart';
 import 'package:drivelog/core/widgets/secondary_button.dart';
 import 'package:drivelog/core/widgets/settings_button.dart';
@@ -128,6 +129,8 @@ class _MainArea extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _StatusCard(progress: progress, places: places, onFix: onFix),
+                if (stop != null && stop.departedAt == null)
+                  _RecordedHere(stop: stop),
                 _LoadedCargos(
                   openStop: stop != null && stop.departedAt == null
                       ? stop
@@ -857,11 +860,11 @@ class _DropOffActionsState extends ConsumerState<_DropOffActions> {
             kind: 'dropoff',
             recordedAt: _recordedAt ??= DateTime.now(),
           );
-      ref.invalidate(loadedCargosProvider);
+      refreshCargos(ref);
     } on ApiError catch (e) {
       if (!mounted) return;
       if (e.hasCode('cargo_already_dropped')) {
-        ref.invalidate(loadedCargosProvider);
+        refreshCargos(ref);
         return;
       }
       setState(
@@ -935,8 +938,231 @@ class _DropOffActionsState extends ConsumerState<_DropOffActions> {
   }
 }
 
+/// 이 정차에서 한 인수·인계(설계서 07). 잘못 기록했으면 여기서 취소한다.
+class _RecordedHere extends ConsumerWidget {
+  const _RecordedHere({required this.stop});
+
+  final Stop stop;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cargos = ref.watch(shiftCargosProvider).value ?? const <Cargo>[];
+    final customers = ref.watch(customersProvider).value ?? const <Customer>[];
+    final itemTypes = ref.watch(itemTypesProvider).value ?? const <ItemType>[];
+    final processes = ref.watch(processesProvider).value ?? const <Process>[];
+    final records = [
+      for (final cargo in cargos)
+        for (final event in cargo.events)
+          if (event.stopId == stop.id) (cargo: cargo, event: event),
+    ]..sort((a, b) => a.event.recordedAt.compareTo(b.event.recordedAt));
+    if (records.isEmpty) return const SizedBox.shrink();
+
+    return _CargoSection(
+      title: '이 장소에서 기록함 ${records.length}건',
+      children: [
+        for (final (:cargo, :event) in records)
+          _RecordRow(
+            key: ValueKey(event.id),
+            cargo: cargo,
+            event: event,
+            customer: customers
+                .where((c) => c.id == cargo.customerId)
+                .firstOrNull,
+            title: _recordTitle(
+              cargo,
+              event,
+              itemTypes.where((i) => i.id == cargo.itemTypeId).firstOrNull,
+              processes.where((p) => p.id == cargo.processId).firstOrNull,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 기록 한 줄: 종류 꼬리표, 고객사, 물건, 취소.
+class _RecordRow extends ConsumerStatefulWidget {
+  const _RecordRow({
+    super.key,
+    required this.cargo,
+    required this.event,
+    required this.customer,
+    required this.title,
+  });
+
+  final Cargo cargo;
+  final CargoEvent event;
+  final Customer? customer;
+  final String title;
+
+  @override
+  ConsumerState<_RecordRow> createState() => _RecordRowState();
+}
+
+class _RecordRowState extends ConsumerState<_RecordRow> {
+  bool _loading = false;
+  String? _error;
+
+  Future<void> _cancel() async {
+    final event = widget.event;
+    final kindLabel = _kindLabel(event.kind);
+    final hasDropOff = widget.cargo.events.any((e) => !e.isPickup);
+    final message = event.isPickup
+        ? hasDropOff
+              ? '이 물건의 인계 기록도 함께 지워집니다.'
+              : '이 물건은 없던 것이 됩니다.'
+        : '이 물건은 다시 실린 물건이 됩니다.';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${widget.title} $kindLabel을 취소할까요?'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('아니요'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text('$kindLabel 취소'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final repository = ref.read(cargoRepositoryProvider);
+    try {
+      try {
+        if (event.isPickup) {
+          await repository.cancelPickUp(widget.cargo);
+        } else {
+          await repository.cancelDropOff(event);
+        }
+      } on ApiError catch (e) {
+        // 이미 지워진 기록: 원하던 결과
+        if (e.statusCode != 404) rethrow;
+      }
+      refreshCargos(ref);
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      if (e.hasCode('version_conflict')) refreshCargos(ref);
+      setState(() => _error = _messageFor(e));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _messageFor(ApiError error) {
+    if (error.kind == ApiErrorKind.network) {
+      return '서버에 연결할 수 없습니다. 다시 눌러 주세요.';
+    }
+    if (error.hasCode('version_conflict')) {
+      return '다른 곳에서 고친 기록입니다. 다시 확인해 주세요.';
+    }
+    return '잠시 후 다시 시도해 주세요.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final event = widget.event;
+    final customer = widget.customer;
+    final tag = event.isPickup ? AppColors.pickupTag : AppColors.dropoffTag;
+    final error = _error;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tag.bg,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  child: Text(
+                    _kindLabel(event.kind),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: tag.text,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (customer != null) ...[
+                CustomerChip(label: customer.shortName, color: customer.color),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: Text(
+                  widget.title,
+                  style: const TextStyle(fontSize: 15),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              TextButton(
+                onPressed: _loading ? null : _cancel,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textSecondary,
+                  textStyle: const TextStyle(
+                    fontSize: 14,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+                child: Text(_loading ? '취소 중…' : '취소'),
+              ),
+            ],
+          ),
+          if (error != null)
+            Text(
+              error,
+              style: const TextStyle(fontSize: 13, color: AppColors.error),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+String _kindLabel(String kind) => switch (kind) {
+  'pickup' => '인수',
+  'partial_dropoff' => '일부 인계',
+  _ => '인계',
+};
+
+/// 기록 제목. 일부 인계는 내린 LOT, 그 밖에는 물건 전체.
+String _recordTitle(
+  Cargo cargo,
+  CargoEvent event,
+  ItemType? itemType,
+  Process? process,
+) {
+  final lot = event.lotCount;
+  if (event.kind == 'partial_dropoff' && lot != null) {
+    return '${process?.name ?? itemType?.name ?? ''} $lot LOT';
+  }
+  return _cargoTitle(cargo, itemType, process, showRemaining: false);
+}
+
 /// 물건 제목. 예: BK 10 LOT · 1,200 PNL / BK 6/10 LOT / 제판 3종
-String _cargoTitle(Cargo cargo, ItemType? itemType, Process? process) {
+String _cargoTitle(
+  Cargo cargo,
+  ItemType? itemType,
+  Process? process, {
+  bool showRemaining = true,
+}) {
   final unit = itemType?.unit ?? '';
   final lotCount = cargo.lotCount;
   final qty = cargo.qty;
@@ -945,7 +1171,7 @@ String _cargoTitle(Cargo cargo, ItemType? itemType, Process? process) {
     return qty == null ? name : '$name ${formatNumber(qty)}$unit';
   }
   final remaining = cargo.remainingLot;
-  final lot = remaining != null && remaining != lotCount
+  final lot = showRemaining && remaining != null && remaining != lotCount
       ? '$remaining/$lotCount LOT'
       : '$lotCount LOT';
   final parts = ['${process?.name ?? itemType?.name ?? ''} $lot'];

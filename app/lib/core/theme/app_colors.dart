@@ -33,6 +33,10 @@ abstract final class AppColors {
 
   static const error = Color(0xffd32f2f);
 
+  /// 기록 종류 꼬리표 (바탕, 글자): 인수, 인계
+  static const pickupTag = (bg: Color(0xffe6f1fb), text: Color(0xff0c447c));
+  static const dropoffTag = (bg: Color(0xff444444), text: Color(0xffffffff));
+
   /// 고객사 칩 (바탕, 글자). 서버 Customer.color 값과 짝.
   static const customerRed = (bg: Color(0xfffcebeb), text: Color(0xff791f1f));
   static const customerOrange = (

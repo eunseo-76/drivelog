@@ -79,7 +79,7 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
         );
       }
       if (!mounted) return;
-      ref.invalidate(loadedCargosProvider);
+      refreshCargos(ref);
       context.pop();
     } on ApiError catch (e) {
       if (!mounted) return;
