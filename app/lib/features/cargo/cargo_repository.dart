@@ -1,12 +1,29 @@
 import 'package:dio/dio.dart';
 import 'package:drivelog/core/api/api_client.dart';
 import 'package:drivelog/core/api/api_error.dart';
+import 'package:drivelog/features/cargo/cargo_models.dart';
+import 'package:drivelog/features/shift/shift_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class CargoRepository {
   CargoRepository(this._dio);
 
   final Dio _dio;
+
+  /// 이 차에 실려 있는 물건
+  Future<List<Cargo>> fetchLoaded(String vehicleId) async {
+    try {
+      final response = await _dio.get(
+        'cargos/loaded/',
+        queryParameters: {'vehicle': vehicleId},
+      );
+      return (response.data as List)
+          .map((item) => Cargo.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
 
   /// 인수. 물건과 인수 기록을 함께 만든다. 같은 id로 다시 보내면 200.
   Future<void> pickUp({
@@ -47,8 +64,41 @@ class CargoRepository {
       throw ApiError.fromDio(e);
     }
   }
+
+  /// 인계. kind는 dropoff(전체) 또는 partial_dropoff(일부). 같은 id로 다시 보내면 200.
+  Future<void> dropOff({
+    required String id,
+    required String cargoId,
+    required String stopId,
+    required String kind,
+    required DateTime recordedAt,
+    int? lotCount,
+  }) async {
+    try {
+      await _dio.post(
+        'cargo-events/',
+        data: {
+          'id': id,
+          'cargo': cargoId,
+          'stop': stopId,
+          'kind': kind,
+          'lot_count': lotCount,
+          'recorded_at': recordedAt.toUtc().toIso8601String(),
+        },
+      );
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
 }
 
 final cargoRepositoryProvider = Provider<CargoRepository>((ref) {
   return CargoRepository(ref.watch(dioProvider));
+});
+
+/// 진행 중인 근무의 차에 실린 물건. 근무가 없으면 빈 목록.
+final loadedCargosProvider = FutureProvider<List<Cargo>>((ref) async {
+  final shift = await ref.watch(currentShiftProvider.future);
+  if (shift == null) return const [];
+  return ref.watch(cargoRepositoryProvider).fetchLoaded(shift.vehicleId);
 });

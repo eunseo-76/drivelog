@@ -23,6 +23,9 @@ abstract final class AppColors {
   /// 배경 위의 회색 면: 회색 버튼, 칩, 묶음 상자
   static const fill = Color(0xfff3f3ed);
 
+  /// fill보다 진한 면: 여기서 내릴 물건 카드
+  static const fillStrong = Color(0xffe6e4da);
+
   /// 보조 버튼 테두리
   static const border = Color(0xffc9c9c4);
 

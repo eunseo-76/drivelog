@@ -1,0 +1,54 @@
+/// 물건. 제품은 대차 하나가 물건 하나(ADR 0008).
+class Cargo {
+  const Cargo({
+    required this.id,
+    required this.customerId,
+    required this.itemTypeId,
+    required this.version,
+    required this.loaded,
+    this.requesterId,
+    this.processId,
+    this.lotCount,
+    this.qty,
+    this.carts,
+    this.destinationId,
+    this.remainingLot,
+    this.pickedUpAt,
+    this.pickedUpPlaceId,
+  });
+
+  final String id;
+  final String customerId;
+  final String? requesterId;
+  final String itemTypeId;
+  final String? processId;
+  final int? lotCount;
+  final int? qty;
+  final int? carts;
+  final String? destinationId;
+  final int version;
+  final bool loaded;
+  final int? remainingLot;
+  final DateTime? pickedUpAt;
+  final String? pickedUpPlaceId;
+
+  factory Cargo.fromJson(Map<String, dynamic> json) {
+    final pickedUpAt = json['picked_up_at'] as String?;
+    return Cargo(
+      id: json['id'] as String,
+      customerId: json['customer'] as String,
+      requesterId: json['requester'] as String?,
+      itemTypeId: json['item_type'] as String,
+      processId: json['process'] as String?,
+      lotCount: json['lot_count'] as int?,
+      qty: json['qty'] as int?,
+      carts: json['carts'] as int?,
+      destinationId: json['destination'] as String?,
+      version: json['version'] as int,
+      loaded: json['loaded'] as bool,
+      remainingLot: json['remaining_lot'] as int?,
+      pickedUpAt: pickedUpAt == null ? null : DateTime.parse(pickedUpAt),
+      pickedUpPlaceId: json['picked_up_place'] as String?,
+    );
+  }
+}
