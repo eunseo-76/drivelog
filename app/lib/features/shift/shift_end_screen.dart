@@ -183,7 +183,7 @@ class _ShiftEndScreenState extends ConsumerState<ShiftEndScreen> {
   }
 }
 
-/// 오늘 한 일: 회차, 인수·인계, 제품 LOT.
+/// 오늘 한 일: 회차, 인수, 인계, 제품 LOT.
 class _SummaryRow extends ConsumerWidget {
   const _SummaryRow();
 
@@ -197,10 +197,9 @@ class _SummaryRow extends ConsumerWidget {
       children: [
         _SummaryCell(value: formatNumber(summary.runs), label: '회차'),
         const SizedBox(width: 8),
-        _SummaryCell(
-          value: '${formatNumber(summary.cargoEvents)}건',
-          label: '인수·인계',
-        ),
+        _SummaryCell(value: '${formatNumber(summary.pickups)}건', label: '인수'),
+        const SizedBox(width: 8),
+        _SummaryCell(value: '${formatNumber(summary.dropoffs)}건', label: '인계'),
         const SizedBox(width: 8),
         _SummaryCell(value: formatNumber(summary.productLots), label: '제품 LOT'),
       ],
