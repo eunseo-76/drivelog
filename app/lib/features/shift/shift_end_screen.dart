@@ -5,10 +5,12 @@ import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/labeled_field.dart';
 import 'package:drivelog/core/widgets/submit_button.dart';
+import 'package:drivelog/features/cargo/cargo_repository.dart';
 import 'package:drivelog/features/masters/master_models.dart';
 import 'package:drivelog/features/masters/masters_repository.dart';
 import 'package:drivelog/features/shift/shift_models.dart';
 import 'package:drivelog/features/shift/shift_repository.dart';
+import 'package:drivelog/features/shift/shift_summary.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -137,6 +139,8 @@ class _ShiftEndScreenState extends ConsumerState<ShiftEndScreen> {
                   color: AppColors.textSecondary,
                 ),
               ),
+              const SizedBox(height: 16),
+              const _SummaryRow(),
               const SizedBox(height: 24),
               Expanded(
                 child: SingleChildScrollView(
@@ -170,6 +174,72 @@ class _ShiftEndScreenState extends ConsumerState<ShiftEndScreen> {
                     : '근무 종료 · ${formatTime(_endedAt ?? _now)}',
                 onPressed: _loading ? null : () => _submit(shift),
                 error: _error,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 오늘 한 일: 회차, 인수·인계, 제품 LOT.
+class _SummaryRow extends ConsumerWidget {
+  const _SummaryRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final progress = ref.watch(shiftProgressProvider).value;
+    final cargos = ref.watch(shiftCargosProvider).value;
+    if (progress == null || cargos == null) return const SizedBox(height: 72);
+    final summary = ShiftSummary.from(progress, cargos);
+    return Row(
+      children: [
+        _SummaryCell(value: formatNumber(summary.runs), label: '회차'),
+        const SizedBox(width: 8),
+        _SummaryCell(
+          value: '${formatNumber(summary.cargoEvents)}건',
+          label: '인수·인계',
+        ),
+        const SizedBox(width: 8),
+        _SummaryCell(value: formatNumber(summary.productLots), label: '제품 LOT'),
+      ],
+    );
+  }
+}
+
+class _SummaryCell extends StatelessWidget {
+  const _SummaryCell({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.fill,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            children: [
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
               ),
             ],
           ),
