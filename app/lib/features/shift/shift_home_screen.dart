@@ -3,6 +3,7 @@ import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/cargo_tile.dart';
 import 'package:drivelog/core/widgets/customer_chip.dart';
+import 'package:drivelog/core/widgets/number_stepper.dart';
 import 'package:drivelog/core/widgets/primary_button.dart';
 import 'package:drivelog/core/widgets/secondary_button.dart';
 import 'package:drivelog/core/widgets/settings_button.dart';
@@ -718,7 +719,7 @@ class _LoadedCargos extends ConsumerWidget {
     String placeLabel(String? id) =>
         places.where((p) => p.id == id).firstOrNull?.label ?? '';
 
-    Widget tile(Cargo cargo, {Widget? footer, bool highlighted = false}) {
+    Widget tile(Cargo cargo, {bool? planned}) {
       final customer = customers
           .where((c) => c.id == cargo.customerId)
           .firstOrNull;
@@ -731,6 +732,16 @@ class _LoadedCargos extends ConsumerWidget {
       final destination = cargo.destinationId == null
           ? '모름'
           : placeLabel(cargo.destinationId);
+      final stop = openStop;
+      final footer = stop == null || planned == null
+          ? null
+          : _DropOffActions(
+              cargo: cargo,
+              stop: stop,
+              planned: planned,
+              name: process?.name ?? itemType?.name ?? '',
+              unit: cargo.lotCount != null ? 'LOT' : itemType?.unit ?? '',
+            );
       return Padding(
         key: ValueKey(cargo.id),
         padding: const EdgeInsets.only(top: 8),
@@ -742,7 +753,7 @@ class _LoadedCargos extends ConsumerWidget {
               '(${placeLabel(cargo.requesterId)}) '
               '${placeLabel(cargo.pickedUpPlaceId)} → $destination',
           footer: footer,
-          highlighted: highlighted,
+          highlighted: planned ?? false,
         ),
       );
     }
@@ -764,35 +775,14 @@ class _LoadedCargos extends ConsumerWidget {
         if (here.isNotEmpty)
           _CargoSection(
             title: '여기서 내릴 물건 ${here.length}건',
-            children: [
-              for (final cargo in here)
-                tile(
-                  cargo,
-                  highlighted: true,
-                  footer: _DropOffActions(
-                    cargo: cargo,
-                    stop: stop,
-                    planned: true,
-                  ),
-                ),
-            ],
+            children: [for (final cargo in here) tile(cargo, planned: true)],
           ),
         if (others.isNotEmpty)
           _CargoSection(
             title: here.isEmpty
                 ? '실린 물건 ${others.length}건'
                 : '그 밖에 실린 물건 ${others.length}건',
-            children: [
-              for (final cargo in others)
-                tile(
-                  cargo,
-                  footer: _DropOffActions(
-                    cargo: cargo,
-                    stop: stop,
-                    planned: false,
-                  ),
-                ),
-            ],
+            children: [for (final cargo in others) tile(cargo, planned: false)],
           ),
       ],
     );
@@ -829,23 +819,31 @@ class _DropOffActions extends ConsumerStatefulWidget {
     required this.cargo,
     required this.stop,
     required this.planned,
+    required this.name,
+    required this.unit,
   });
 
   final Cargo cargo;
   final Stop stop;
   final bool planned;
+  final String name;
+  final String unit;
 
   @override
   ConsumerState<_DropOffActions> createState() => _DropOffActionsState();
 }
 
 class _DropOffActionsState extends ConsumerState<_DropOffActions> {
-  final _eventId = const Uuid().v4();
+  String _eventId = const Uuid().v4();
   DateTime? _recordedAt;
   bool _loading = false;
   String? _error;
 
-  Future<void> _dropAll() async {
+  /// 인계를 보낸다. [amount]가 남은 양보다 적으면 일부 인계, 아니면 전체 인계.
+  Future<void> _send([int? amount]) async {
+    final cargo = widget.cargo;
+    final partial = amount != null && amount < (cargo.remaining ?? 0);
+    final byLot = cargo.lotCount != null;
     setState(() {
       _loading = true;
       _error = null;
@@ -855,11 +853,16 @@ class _DropOffActionsState extends ConsumerState<_DropOffActions> {
           .read(cargoRepositoryProvider)
           .dropOff(
             id: _eventId,
-            cargoId: widget.cargo.id,
+            cargoId: cargo.id,
             stopId: widget.stop.id,
-            kind: 'dropoff',
+            kind: partial ? 'partial_dropoff' : 'dropoff',
+            lotCount: partial && byLot ? amount : null,
+            qty: partial && !byLot ? amount : null,
             recordedAt: _recordedAt ??= DateTime.now(),
           );
+      // 일부 인계는 같은 카드에서 또 할 수 있으므로 다음 기록은 새 id
+      _eventId = const Uuid().v4();
+      _recordedAt = null;
       refreshCargos(ref);
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -867,9 +870,14 @@ class _DropOffActionsState extends ConsumerState<_DropOffActions> {
         refreshCargos(ref);
         return;
       }
+      final changed =
+          e.hasCode('partial_exceeds_lot') || e.hasCode('partial_exceeds_qty');
+      if (changed) refreshCargos(ref);
       setState(
         () => _error = e.kind == ApiErrorKind.network
             ? '서버에 연결할 수 없습니다. 다시 눌러 주세요.'
+            : changed
+            ? '남은 양이 바뀌었습니다. 다시 확인해 주세요.'
             : '잠시 후 다시 시도해 주세요.',
       );
     } finally {
@@ -877,10 +885,32 @@ class _DropOffActionsState extends ConsumerState<_DropOffActions> {
     }
   }
 
+  /// 일부 인계를 한 적이 있는지
+  bool get _partlyDropped {
+    final cargo = widget.cargo;
+    final total = cargo.lotCount ?? cargo.qty;
+    final remaining = cargo.remaining;
+    return total != null && remaining != null && remaining < total;
+  }
+
+  Future<void> _openPartial(int remaining) async {
+    final amount = await showModalBottomSheet<int>(
+      context: context,
+      builder: (_) => _PartialSheet(
+        name: widget.name,
+        unit: widget.unit,
+        remaining: remaining,
+      ),
+    );
+    if (amount == null || !mounted) return;
+    await _send(amount);
+  }
+
   @override
   Widget build(BuildContext context) {
     final error = _error;
-    final onDrop = _loading ? null : _dropAll;
+    final onDrop = _loading ? null : _send;
+    final remaining = widget.cargo.remaining ?? 0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -898,19 +928,21 @@ class _DropOffActionsState extends ConsumerState<_DropOffActions> {
               Expanded(
                 flex: 2,
                 child: PrimaryButton(
-                  label: '전체 인계',
+                  label: _partlyDropped ? '나머지 인계' : '전체 인계',
                   height: 52,
                   onPressed: onDrop,
                 ),
               ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: SecondaryButton(
-                  label: '일부',
-                  height: 52,
-                  onPressed: null,
+              if (remaining >= 2) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SecondaryButton(
+                    label: '일부',
+                    height: 52,
+                    onPressed: _loading ? null : () => _openPartial(remaining),
+                  ),
                 ),
-              ),
+              ],
             ],
           )
         else
@@ -1142,16 +1174,83 @@ String _kindLabel(String kind) => switch (kind) {
   _ => '인계',
 };
 
-/// 기록 제목. 일부 인계는 내린 LOT, 그 밖에는 물건 전체.
+/// 일부 인계 수 고르기. 고른 수를 돌려준다.
+class _PartialSheet extends StatefulWidget {
+  const _PartialSheet({
+    required this.name,
+    required this.unit,
+    required this.remaining,
+  });
+
+  final String name;
+  final String unit;
+  final int remaining;
+
+  @override
+  State<_PartialSheet> createState() => _PartialSheetState();
+}
+
+class _PartialSheetState extends State<_PartialSheet> {
+  int _value = 1;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = _value == widget.remaining;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${widget.name} 몇 ${widget.unit} 내리나요?',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '남은 ${_amount(widget.remaining, widget.unit)}',
+              style: const TextStyle(fontSize: 14, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 16),
+            NumberStepper(
+              value: _value,
+              max: widget.remaining,
+              onChanged: (value) => setState(() => _value = value ?? 1),
+            ),
+            const SizedBox(height: 16),
+            PrimaryButton(
+              label: all ? '전부 인계' : '${_amount(_value, widget.unit)} 인계',
+              onPressed: () => Navigator.pop(context, _value),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 4 LOT, 2종처럼 단위를 붙인다.
+String _amount(int n, String unit) => unit == 'LOT' ? '$n LOT' : '$n$unit';
+
+/// 기록 제목. 일부 인계는 내린 양, 그 밖에는 물건 전체.
 String _recordTitle(
   Cargo cargo,
   CargoEvent event,
   ItemType? itemType,
   Process? process,
 ) {
-  final lot = event.lotCount;
-  if (event.kind == 'partial_dropoff' && lot != null) {
-    return '${process?.name ?? itemType?.name ?? ''} $lot LOT';
+  final name = process?.name ?? itemType?.name ?? '';
+  final unit = cargo.lotCount != null ? 'LOT' : itemType?.unit ?? '';
+  if (event.kind == 'partial_dropoff') {
+    final amount = event.lotCount ?? event.qty;
+    if (amount != null) return '$name ${_amount(amount, unit)}';
+  }
+  final partials = cargo.events.where((e) => e.kind == 'partial_dropoff');
+  final total = cargo.lotCount ?? cargo.qty;
+  if (event.kind == 'dropoff' && partials.isNotEmpty && total != null) {
+    final done = partials.fold(0, (sum, e) => sum + (e.lotCount ?? e.qty ?? 0));
+    return '$name 나머지 ${_amount(total - done, unit)}';
   }
   return _cargoTitle(cargo, itemType, process, showRemaining: false);
 }
@@ -1168,7 +1267,11 @@ String _cargoTitle(
   final qty = cargo.qty;
   if (lotCount == null) {
     final name = itemType?.name ?? '';
-    return qty == null ? name : '$name ${formatNumber(qty)}$unit';
+    if (qty == null) return name;
+    final remaining = cargo.remainingQty;
+    return showRemaining && remaining != null && remaining != qty
+        ? '$name $remaining/${formatNumber(qty)}$unit'
+        : '$name ${formatNumber(qty)}$unit';
   }
   final remaining = cargo.remainingLot;
   final lot = showRemaining && remaining != null && remaining != lotCount

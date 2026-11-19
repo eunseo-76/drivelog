@@ -13,6 +13,7 @@ class Cargo {
     this.carts,
     this.destinationId,
     this.remainingLot,
+    this.remainingQty,
     this.pickedUpAt,
     this.pickedUpPlaceId,
     this.events = const [],
@@ -30,9 +31,13 @@ class Cargo {
   final int version;
   final bool loaded;
   final int? remainingLot;
+  final int? remainingQty;
   final DateTime? pickedUpAt;
   final String? pickedUpPlaceId;
   final List<CargoEvent> events;
+
+  /// 남은 양. 제품은 LOT, 그 밖에는 수량. 셀 수 없으면 null.
+  int? get remaining => lotCount != null ? remainingLot : remainingQty;
 
   factory Cargo.fromJson(Map<String, dynamic> json) {
     final pickedUpAt = json['picked_up_at'] as String?;
@@ -49,6 +54,7 @@ class Cargo {
       version: json['version'] as int,
       loaded: json['loaded'] as bool,
       remainingLot: json['remaining_lot'] as int?,
+      remainingQty: json['remaining_qty'] as int?,
       pickedUpAt: pickedUpAt == null ? null : DateTime.parse(pickedUpAt),
       pickedUpPlaceId: json['picked_up_place'] as String?,
       events: [

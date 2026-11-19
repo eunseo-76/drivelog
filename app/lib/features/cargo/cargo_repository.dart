@@ -112,6 +112,7 @@ class CargoRepository {
     required String kind,
     required DateTime recordedAt,
     int? lotCount,
+    int? qty,
   }) async {
     try {
       await _dio.post(
@@ -122,6 +123,7 @@ class CargoRepository {
           'stop': stopId,
           'kind': kind,
           'lot_count': lotCount,
+          'qty': qty,
           'recorded_at': recordedAt.toUtc().toIso8601String(),
         },
       );
