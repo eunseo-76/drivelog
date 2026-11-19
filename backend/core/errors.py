@@ -14,6 +14,8 @@ class ErrorCode(StrEnum):
     PRODUCT_ONLY_FIELD = "product_only_field"
     INACTIVE_PLACE = "inactive_place"
     PARTIAL_EXCEEDS_LOT = "partial_exceeds_lot"
+    QTY_REQUIRED = "qty_required"
+    PARTIAL_EXCEEDS_QTY = "partial_exceeds_qty"
     DROPOFF_BEFORE_PICKUP = "dropoff_before_pickup"
     OUTSIDE_STOP_TIME = "outside_stop_time"
     CONFLICT = "conflict"

@@ -143,6 +143,7 @@ class CargoSerializer(serializers.ModelSerializer):
     events = CargoEventSerializer(many=True, read_only=True)
     loaded = serializers.SerializerMethodField()
     remaining_lot = serializers.SerializerMethodField()
+    remaining_qty = serializers.SerializerMethodField()
     picked_up_at = serializers.SerializerMethodField()
     picked_up_place = serializers.SerializerMethodField()
 
@@ -163,6 +164,7 @@ class CargoSerializer(serializers.ModelSerializer):
             "version",
             "loaded",
             "remaining_lot",
+            "remaining_qty",
             "picked_up_at",
             "picked_up_place",
             "events",
@@ -183,6 +185,17 @@ class CargoSerializer(serializers.ModelSerializer):
             e.lot_count or 0 for e in cargo.events.all() if e.kind == CargoEventKind.PARTIAL_DROPOFF
         )
         return cargo.lot_count - partial
+
+    def get_remaining_qty(self, cargo):
+        """제품이 아닌 물건의 남은 수량. 제품(LOT이 있는 물건)은 LOT으로 세므로 None."""
+        if cargo.lot_count is not None or cargo.qty is None:
+            return None
+        if not self.get_loaded(cargo):
+            return 0
+        partial = sum(
+            e.qty or 0 for e in cargo.events.all() if e.kind == CargoEventKind.PARTIAL_DROPOFF
+        )
+        return cargo.qty - partial
 
     def get_picked_up_at(self, cargo):
         pickup = self._pickup(cargo)
