@@ -278,6 +278,17 @@ def edit_stop(*, stop, version, **changes):
                 )
             }
         )
+    # 기록이 붙은 정차의 장소를 바꾸면 그 기록의 장소도 조용히 바뀐다 (ADR 0009)
+    place_changed = "place" in changes and changes["place"] != stop.place
+    if place_changed and CargoEvent.objects.filter(stop=stop).exists():
+        raise ValidationError(
+            {
+                "place": ValidationError(
+                    "인수·인계 기록이 있는 정차입니다. 그 기록을 먼저 취소해 주세요.",
+                    code=ErrorCode.STOP_HAS_CARGO_EVENTS,
+                )
+            }
+        )
     if "departed_at" in changes:
         if stop.departed_at is None:
             raise ValidationError(

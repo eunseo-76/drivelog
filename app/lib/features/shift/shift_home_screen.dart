@@ -1,10 +1,13 @@
 import 'package:drivelog/core/api/api_error.dart';
 import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
+import 'package:drivelog/core/widgets/cargo_tile.dart';
 import 'package:drivelog/core/widgets/primary_button.dart';
 import 'package:drivelog/core/widgets/secondary_button.dart';
 import 'package:drivelog/core/widgets/settings_button.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
+import 'package:drivelog/features/cargo/cargo_models.dart';
+import 'package:drivelog/features/cargo/cargo_repository.dart';
 import 'package:drivelog/features/masters/master_models.dart';
 import 'package:drivelog/features/masters/masters_repository.dart';
 import 'package:drivelog/features/shift/shift_models.dart';
@@ -121,10 +124,16 @@ class _MainArea extends StatelessWidget {
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
-            child: _StatusCard(
-              progress: progress,
-              places: places,
-              onFix: onFix,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _StatusCard(progress: progress, places: places, onFix: onFix),
+                _LoadedCargos(
+                  openStop: stop != null && stop.departedAt == null
+                      ? stop
+                      : null,
+                ),
+              ],
             ),
           ),
         ),
@@ -220,7 +229,7 @@ class _PlacePickerState extends ConsumerState<_PlacePicker> {
       return '다른 곳에서 고친 기록입니다. 다시 확인해 주세요.';
     }
     if (error.hasCode('stop_has_cargo_events')) {
-      return '인수·인계 기록이 있어 도착을 취소할 수 없습니다.';
+      return '이 장소에서 한 인수·인계가 있어 바꿀 수 없습니다. 그 기록을 먼저 취소해 주세요.';
     }
     if (error.hasCode('base_change_not_allowed')) {
       return '기지와 다른 장소 사이로는 바꿀 수 없습니다. 관리자에게 문의하세요.';
@@ -686,4 +695,260 @@ class _PillButton extends StatelessWidget {
       child: Text(label),
     );
   }
+}
+
+/// 실린 물건. 도착해 있으면 '여기서 내릴 물건'과 '그 밖에'로 나누고 인계 버튼을 붙인다.
+class _LoadedCargos extends ConsumerWidget {
+  const _LoadedCargos({required this.openStop});
+
+  final Stop? openStop;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cargos = ref.watch(loadedCargosProvider).value ?? const <Cargo>[];
+    if (cargos.isEmpty) return const SizedBox.shrink();
+    final customers = ref.watch(customersProvider).value ?? const <Customer>[];
+    final places = ref.watch(placesProvider).value ?? const <Place>[];
+    final itemTypes = ref.watch(itemTypesProvider).value ?? const <ItemType>[];
+    final processes = ref.watch(processesProvider).value ?? const <Process>[];
+
+    String placeLabel(String? id) =>
+        places.where((p) => p.id == id).firstOrNull?.label ?? '';
+
+    Widget tile(Cargo cargo, {Widget? footer, bool highlighted = false}) {
+      final customer = customers
+          .where((c) => c.id == cargo.customerId)
+          .firstOrNull;
+      final itemType = itemTypes
+          .where((i) => i.id == cargo.itemTypeId)
+          .firstOrNull;
+      final process = processes
+          .where((p) => p.id == cargo.processId)
+          .firstOrNull;
+      final destination = cargo.destinationId == null
+          ? '모름'
+          : placeLabel(cargo.destinationId);
+      return Padding(
+        key: ValueKey(cargo.id),
+        padding: const EdgeInsets.only(top: 8),
+        child: CargoTile(
+          customerLabel: customer?.shortName ?? '',
+          customerColor: customer?.color ?? '',
+          title: _cargoTitle(cargo, itemType, process),
+          route:
+              '(${placeLabel(cargo.requesterId)}) '
+              '${placeLabel(cargo.pickedUpPlaceId)} → $destination',
+          footer: footer,
+          highlighted: highlighted,
+        ),
+      );
+    }
+
+    final stop = openStop;
+    if (stop == null) {
+      return _CargoSection(
+        title: '실린 물건 ${cargos.length}건',
+        children: [for (final cargo in cargos) tile(cargo)],
+      );
+    }
+    final here = cargos.where((c) => c.destinationId == stop.placeId).toList();
+    final others = cargos
+        .where((c) => c.destinationId != stop.placeId)
+        .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (here.isNotEmpty)
+          _CargoSection(
+            title: '여기서 내릴 물건 ${here.length}건',
+            children: [
+              for (final cargo in here)
+                tile(
+                  cargo,
+                  highlighted: true,
+                  footer: _DropOffActions(
+                    cargo: cargo,
+                    stop: stop,
+                    planned: true,
+                  ),
+                ),
+            ],
+          ),
+        if (others.isNotEmpty)
+          _CargoSection(
+            title: here.isEmpty
+                ? '실린 물건 ${others.length}건'
+                : '그 밖에 실린 물건 ${others.length}건',
+            children: [
+              for (final cargo in others)
+                tile(
+                  cargo,
+                  footer: _DropOffActions(
+                    cargo: cargo,
+                    stop: stop,
+                    planned: false,
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+class _CargoSection extends StatelessWidget {
+  const _CargoSection({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+/// 물건 카드 아래 인계 버튼. 계획된 목적지면 전체 인계 + 일부, 아니면 여기서 인계.
+class _DropOffActions extends ConsumerStatefulWidget {
+  const _DropOffActions({
+    required this.cargo,
+    required this.stop,
+    required this.planned,
+  });
+
+  final Cargo cargo;
+  final Stop stop;
+  final bool planned;
+
+  @override
+  ConsumerState<_DropOffActions> createState() => _DropOffActionsState();
+}
+
+class _DropOffActionsState extends ConsumerState<_DropOffActions> {
+  final _eventId = const Uuid().v4();
+  DateTime? _recordedAt;
+  bool _loading = false;
+  String? _error;
+
+  Future<void> _dropAll() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(cargoRepositoryProvider)
+          .dropOff(
+            id: _eventId,
+            cargoId: widget.cargo.id,
+            stopId: widget.stop.id,
+            kind: 'dropoff',
+            recordedAt: _recordedAt ??= DateTime.now(),
+          );
+      ref.invalidate(loadedCargosProvider);
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      if (e.hasCode('cargo_already_dropped')) {
+        ref.invalidate(loadedCargosProvider);
+        return;
+      }
+      setState(
+        () => _error = e.kind == ApiErrorKind.network
+            ? '서버에 연결할 수 없습니다. 다시 눌러 주세요.'
+            : '잠시 후 다시 시도해 주세요.',
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final error = _error;
+    final onDrop = _loading ? null : _dropAll;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (error != null) ...[
+          Text(
+            error,
+            style: const TextStyle(fontSize: 13, color: AppColors.error),
+          ),
+          const SizedBox(height: 6),
+        ],
+        if (widget.planned)
+          Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: PrimaryButton(
+                  label: '전체 인계',
+                  height: 52,
+                  onPressed: onDrop,
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: SecondaryButton(
+                  label: '일부',
+                  height: 52,
+                  onPressed: null,
+                ),
+              ),
+            ],
+          )
+        else
+          SizedBox(
+            height: 48,
+            child: OutlinedButton(
+              onPressed: onDrop,
+              style: OutlinedButton.styleFrom(
+                backgroundColor: AppColors.background,
+                foregroundColor: AppColors.textPrimary,
+                side: const BorderSide(color: AppColors.border),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              child: const Text('여기서 인계'),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 물건 제목. 예: BK 10 LOT · 1,200 PNL / BK 6/10 LOT / 제판 3종
+String _cargoTitle(Cargo cargo, ItemType? itemType, Process? process) {
+  final unit = itemType?.unit ?? '';
+  final lotCount = cargo.lotCount;
+  final qty = cargo.qty;
+  if (lotCount == null) {
+    final name = itemType?.name ?? '';
+    return qty == null ? name : '$name ${formatNumber(qty)}$unit';
+  }
+  final remaining = cargo.remainingLot;
+  final lot = remaining != null && remaining != lotCount
+      ? '$remaining/$lotCount LOT'
+      : '$lotCount LOT';
+  final parts = ['${process?.name ?? itemType?.name ?? ''} $lot'];
+  if (qty != null) parts.add('${formatNumber(qty)} $unit');
+  return parts.join(' · ');
 }
