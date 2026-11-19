@@ -469,6 +469,7 @@ class _StatusCard extends StatelessWidget {
     String? suffix;
     String? detail;
     var canFix = false;
+    var canCancel = false;
     if (stop.departedAt != null) {
       label = '이동 중';
       suffix = '에서 출발';
@@ -478,6 +479,7 @@ class _StatusCard extends StatelessWidget {
         progress.shift.startedAt,
       );
       detail = isShiftStart ? '$arrivedAt 근무 시작' : '$arrivedAt 도착';
+      canCancel = isShiftStart && progress.runs.isEmpty;
     } else {
       label = '도착함';
       detail = '$arrivedAt 도착';
@@ -523,10 +525,94 @@ class _StatusCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 _PillButton(label: '여기가 아닙니다', onPressed: onFix),
               ],
+              if (canCancel) ...[
+                const SizedBox(width: 10),
+                _CancelShiftButton(shift: progress.shift),
+              ],
             ],
           ),
         ],
       ],
+    );
+  }
+}
+
+/// 근무 시작 취소(ADR 0010). 이 근무에 인수·인계가 없을 때만 보인다.
+class _CancelShiftButton extends ConsumerStatefulWidget {
+  const _CancelShiftButton({required this.shift});
+
+  final Shift shift;
+
+  @override
+  ConsumerState<_CancelShiftButton> createState() => _CancelShiftButtonState();
+}
+
+class _CancelShiftButtonState extends ConsumerState<_CancelShiftButton> {
+  bool _loading = false;
+
+  Future<void> _cancel() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('근무 시작을 취소할까요?'),
+        content: const Text('이 근무 기록이 지워집니다.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('아니요'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('근무 시작 취소'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _loading = true);
+    try {
+      try {
+        await ref.read(shiftRepositoryProvider).cancel(widget.shift);
+      } on ApiError catch (e) {
+        // 이미 취소된 근무: 원하던 결과
+        if (e.statusCode != 404) rethrow;
+      }
+      ref.invalidate(vehiclesProvider);
+      ref.invalidate(currentShiftProvider);
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      if (e.kind != ApiErrorKind.network) {
+        ref.invalidate(shiftProgressProvider);
+        refreshCargos(ref);
+      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_messageFor(e))));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _messageFor(ApiError error) {
+    if (error.kind == ApiErrorKind.network) {
+      return '서버에 연결할 수 없습니다. 다시 눌러 주세요.';
+    }
+    if (error.hasCode('shift_has_records')) {
+      return '이미 기록이 있어 취소할 수 없습니다.';
+    }
+    if (error.hasCode('version_conflict')) {
+      return '다른 곳에서 고친 기록입니다. 다시 확인해 주세요.';
+    }
+    return '잠시 후 다시 시도해 주세요.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cargos = ref.watch(shiftCargosProvider).value;
+    if (cargos == null || cargos.isNotEmpty) return const SizedBox.shrink();
+    return _PillButton(
+      label: _loading ? '취소 중…' : '근무 시작 취소',
+      onPressed: _loading ? null : _cancel,
     );
   }
 }
@@ -682,7 +768,7 @@ class _PillButton extends StatelessWidget {
   const _PillButton({required this.label, required this.onPressed});
 
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {

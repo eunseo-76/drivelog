@@ -137,6 +137,18 @@ class ShiftRepository {
     }
   }
 
+  /// 근무 시작 취소(ADR 0010). 출발·인수·인계가 없는 근무만.
+  Future<void> cancel(Shift shift) async {
+    try {
+      await _dio.delete(
+        'shifts/${shift.id}/',
+        queryParameters: {'version': shift.version},
+      );
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
+
   /// 출발을 기록한다. 기지에서 출발하면 서버가 새 회차를 시작한다.
   Future<Stop> depart({
     required String stopId,
