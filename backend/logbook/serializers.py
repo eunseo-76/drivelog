@@ -35,6 +35,23 @@ class ShiftSerializer(serializers.ModelSerializer):
         ]
 
 
+class ShiftListQuery(serializers.Serializer):
+    """근무 목록 조건. month는 2026-11 형식."""
+
+    open = serializers.BooleanField(required=False)
+    month = serializers.DateField(required=False, input_formats=["%Y-%m"])
+
+
+class ShiftListSerializer(ShiftSerializer):
+    """근무 목록 한 줄. 회차 수, 인수·인계 수를 더한다."""
+
+    run_count = serializers.IntegerField(read_only=True)
+    cargo_event_count = serializers.IntegerField(read_only=True)
+
+    class Meta(ShiftSerializer.Meta):
+        fields = [*ShiftSerializer.Meta.fields, "run_count", "cargo_event_count"]
+
+
 class ShiftStartInput(serializers.Serializer):
     """근무 시작 요청."""
 

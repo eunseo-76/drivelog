@@ -3,6 +3,7 @@
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from logbook import queries
@@ -20,6 +21,8 @@ from .serializers import (
     RunSerializer,
     ShiftEditInput,
     ShiftEndInput,
+    ShiftListQuery,
+    ShiftListSerializer,
     ShiftSerializer,
     ShiftStartInput,
     StopArriveInput,
@@ -57,10 +60,22 @@ class ShiftViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
     permission_classes = [LogbookPermissions]
 
     def get_queryset(self):
-        shifts = Shift.objects.filter(driver=self.request.user).select_related("vehicle")
-        if self.request.query_params.get("open") == "true":
+        return Shift.objects.filter(driver=self.request.user).select_related("vehicle")
+
+    def list(self, request):
+        query = _validated_query(ShiftListQuery, request)
+        shifts = queries.find_driver_shifts(request.user, month=query.get("month"))
+        if query.get("open"):
             shifts = shifts.filter(ended_at__isnull=True)
-        return shifts
+        return Response(ShiftListSerializer(shifts, many=True).data)
+
+    @action(detail=False, methods=["get"])
+    def latest(self, request):
+        """가장 최근 근무. 없으면 404."""
+        shift = self.get_queryset().first()
+        if shift is None:
+            raise NotFound
+        return Response(ShiftSerializer(shift).data)
 
     def create(self, request):
         data = _validated(ShiftStartInput, request)

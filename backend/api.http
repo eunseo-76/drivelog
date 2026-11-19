@@ -35,6 +35,14 @@ Content-Type: application/json
 GET {{host}}/shifts/?open=true
 Authorization: Token {{login.response.body.token}}
 
+### 2-3. 이번 달 내 근무 (회차 수, 인수·인계 수 포함)
+GET {{host}}/shifts/?month=2026-11
+Authorization: Token {{login.response.body.token}}
+
+### 2-4. 가장 최근 근무 (없으면 404)
+GET {{host}}/shifts/latest/
+Authorization: Token {{login.response.body.token}}
+
 ### 2-2. 근무 운행 기록 (회차 목록용)
 GET {{host}}/shifts/{{shift.response.body.id}}/logbook/
 Authorization: Token {{login.response.body.token}}

@@ -2,7 +2,8 @@
 
 from dataclasses import dataclass
 
-from django.db.models import Exists, OuterRef, Prefetch, QuerySet, Subquery
+from django.db.models import Count, Exists, OuterRef, Prefetch, QuerySet, Subquery
+from django.db.models.functions import Coalesce
 
 from logbook.models import Cargo, CargoEvent, CargoEventKind, Run, Shift, Stop
 from masters.models import Vehicle
@@ -47,6 +48,30 @@ def find_shift_logbook(shift):
         stops=Stop.objects.filter(shift=shift).order_by("arrived_at"),
         cargos=with_events(find_shift_cargos(shift)),
     )
+
+
+def find_driver_shifts(user, *, month=None):
+    """기사의 근무 목록. 회차 수, 인수·인계 수를 함께. month는 그 달 1일(date).
+
+    역방향 조인(runs__)으로 세면 삭제 표시된 행이 섞이고, 두 가지를 함께 조인하면
+    행이 곱해진다. 그래서 각각 서브쿼리로 센다.
+    """
+    runs = (
+        Run.objects.filter(shift=OuterRef("pk")).values("shift").annotate(n=Count("pk")).values("n")
+    )
+    events = (
+        CargoEvent.objects.filter(stop__shift=OuterRef("pk"))
+        .values("stop__shift")
+        .annotate(n=Count("pk"))
+        .values("n")
+    )
+    shifts = Shift.objects.filter(driver=user).annotate(
+        run_count=Coalesce(Subquery(runs), 0),
+        cargo_event_count=Coalesce(Subquery(events), 0),
+    )
+    if month is not None:
+        shifts = shifts.filter(work_date__year=month.year, work_date__month=month.month)
+    return shifts
 
 
 def find_driver_cargos(user):
