@@ -1,6 +1,5 @@
 """운행 기록 API."""
 
-from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -51,13 +50,6 @@ def _filter_by_shift(queryset, request):
     return queryset.filter(shift_id=shift_id) if shift_id else queryset
 
 
-def _with_events(cargos):
-    """물건 응답에 필요한 기록을 미리 한 번에 가져온다."""
-    return cargos.prefetch_related(
-        Prefetch("events", queryset=CargoEvent.objects.select_related("stop"))
-    )
-
-
 class ShiftViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     """근무. 자기 근무만 보고, 시작·종료한다."""
 
@@ -88,6 +80,18 @@ class ShiftViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
         data = _validated(ShiftEditInput, request)
         shift = services.edit_shift(shift=self.get_object(), **data)
         return Response(ShiftSerializer(shift).data)
+
+    @action(detail=True, methods=["get"])
+    def logbook(self, request, pk=None):
+        data = queries.find_shift_logbook(self.get_object())
+        return Response(
+            {
+                "shift": ShiftSerializer(data.shift).data,
+                "runs": RunSerializer(data.runs, many=True).data,
+                "stops": StopSerializer(data.stops, many=True).data,
+                "cargos": CargoSerializer(data.cargos, many=True).data,
+            }
+        )
 
     def destroy(self, request, pk=None):
         version = _validated_query(VersionInput, request)["version"]
@@ -154,7 +158,7 @@ class CargoViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
             cargos = queries.find_shift_cargos(shift)
         else:
             cargos = queries.find_driver_cargos(self.request.user)
-        return _with_events(cargos)
+        return queries.with_events(cargos)
 
     def create(self, request):
         data = _validated(CargoPickUpInput, request)
@@ -167,7 +171,7 @@ class CargoViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
     @action(detail=False, methods=["get"])
     def loaded(self, request):
         vehicle = get_object_or_404(Vehicle, pk=request.query_params.get("vehicle"))
-        cargos = _with_events(queries.find_loaded_cargos(vehicle))
+        cargos = queries.with_events(queries.find_loaded_cargos(vehicle))
         return Response(CargoSerializer(cargos, many=True).data)
 
     def _own_cargo(self):

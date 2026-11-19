@@ -35,6 +35,10 @@ Content-Type: application/json
 GET {{host}}/shifts/?open=true
 Authorization: Token {{login.response.body.token}}
 
+### 2-2. 근무 운행 기록 (회차 목록용)
+GET {{host}}/shifts/{{shift.response.body.id}}/logbook/
+Authorization: Token {{login.response.body.token}}
+
 ### 3. 도착: 기지
 # @name stopBase
 POST {{host}}/stops/

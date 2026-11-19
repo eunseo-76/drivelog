@@ -1,8 +1,10 @@
 """운행 기록을 찾아주는 함수 모음. 데이터 바꾸지 않는다."""
 
-from django.db.models import Exists, OuterRef, Subquery
+from dataclasses import dataclass
 
-from logbook.models import Cargo, CargoEvent, CargoEventKind, Shift
+from django.db.models import Exists, OuterRef, Prefetch, QuerySet, Subquery
+
+from logbook.models import Cargo, CargoEvent, CargoEventKind, Run, Shift, Stop
 from masters.models import Vehicle
 
 
@@ -18,6 +20,33 @@ def find_shift_cargos(shift):
     """이 근무의 정차에서 인수나 인계가 있었던 물건."""
     events = CargoEvent.objects.filter(cargo=OuterRef("pk"), stop__shift=shift)
     return Cargo.objects.filter(Exists(events))
+
+
+def with_events(cargos):
+    """물건 응답에 필요한 인수·인계 기록을 미리 한 번에 가져온다."""
+    return cargos.prefetch_related(
+        Prefetch("events", queryset=CargoEvent.objects.select_related("stop"))
+    )
+
+
+@dataclass(frozen=True)
+class ShiftLogbook:
+    """근무 하나의 운행 기록. 회차 목록·상세 화면이 한 번에 받는다."""
+
+    shift: Shift
+    runs: QuerySet[Run]
+    stops: QuerySet[Stop]
+    cargos: QuerySet[Cargo]
+
+
+def find_shift_logbook(shift):
+    """근무의 회차, 정차, 물건(인수·인계 기록 포함)."""
+    return ShiftLogbook(
+        shift=shift,
+        runs=Run.objects.filter(shift=shift).order_by("started_at"),
+        stops=Stop.objects.filter(shift=shift).order_by("arrived_at"),
+        cargos=with_events(find_shift_cargos(shift)),
+    )
 
 
 def find_driver_cargos(user):
