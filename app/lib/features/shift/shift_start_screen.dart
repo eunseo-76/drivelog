@@ -313,7 +313,7 @@ class _DriverHeader extends StatelessWidget {
           ),
         ),
         const Spacer(),
-        const SettingsButton(),
+        SettingsButton(onPressed: () => context.push('/settings')),
       ],
     );
   }

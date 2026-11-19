@@ -182,6 +182,8 @@ class _ShiftEndScreenState extends ConsumerState<ShiftEndScreen> {
                           color: AppColors.textMuted,
                         ),
                       ),
+                      const SizedBox(height: 16),
+                      const _RunsLink(),
                     ],
                   ),
                 ),
@@ -277,6 +279,41 @@ class _LeftCargos extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// 오늘 회차 n개 확인 › → 내 기록
+class _RunsLink extends ConsumerWidget {
+  const _RunsLink();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final runs = ref.watch(shiftProgressProvider).value?.runs.length ?? 0;
+    return Material(
+      color: AppColors.fill,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => context.push('/records'),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '오늘 회차 $runs개 확인',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppColors.textMuted),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
