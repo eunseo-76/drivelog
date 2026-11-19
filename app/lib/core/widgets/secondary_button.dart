@@ -8,11 +8,13 @@ class SecondaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.height = 60,
+    this.fontSize = 18,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final double height;
+  final double fontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +28,7 @@ class SecondaryButton extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          textStyle: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700),
         ),
         child: Text(label),
       ),

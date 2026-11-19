@@ -1,7 +1,6 @@
 import 'package:drivelog/core/api/api_error.dart';
 import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
-import 'package:drivelog/core/widgets/cargo_tile.dart';
 import 'package:drivelog/core/widgets/customer_chip.dart';
 import 'package:drivelog/core/widgets/number_stepper.dart';
 import 'package:drivelog/core/widgets/primary_button.dart';
@@ -10,6 +9,7 @@ import 'package:drivelog/core/widgets/settings_button.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/cargo/cargo_models.dart';
 import 'package:drivelog/features/cargo/cargo_repository.dart';
+import 'package:drivelog/features/cargo/loaded_cargo_tile.dart';
 import 'package:drivelog/features/masters/master_models.dart';
 import 'package:drivelog/features/masters/masters_repository.dart';
 import 'package:drivelog/features/shift/shift_models.dart';
@@ -711,48 +711,17 @@ class _LoadedCargos extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cargos = ref.watch(loadedCargosProvider).value ?? const <Cargo>[];
     if (cargos.isEmpty) return const SizedBox.shrink();
-    final customers = ref.watch(customersProvider).value ?? const <Customer>[];
-    final places = ref.watch(placesProvider).value ?? const <Place>[];
-    final itemTypes = ref.watch(itemTypesProvider).value ?? const <ItemType>[];
-    final processes = ref.watch(processesProvider).value ?? const <Process>[];
-
-    String placeLabel(String? id) =>
-        places.where((p) => p.id == id).firstOrNull?.label ?? '';
 
     Widget tile(Cargo cargo, {bool? planned}) {
-      final customer = customers
-          .where((c) => c.id == cargo.customerId)
-          .firstOrNull;
-      final itemType = itemTypes
-          .where((i) => i.id == cargo.itemTypeId)
-          .firstOrNull;
-      final process = processes
-          .where((p) => p.id == cargo.processId)
-          .firstOrNull;
-      final destination = cargo.destinationId == null
-          ? '모름'
-          : placeLabel(cargo.destinationId);
       final stop = openStop;
-      final footer = stop == null || planned == null
-          ? null
-          : _DropOffActions(
-              cargo: cargo,
-              stop: stop,
-              planned: planned,
-              name: process?.name ?? itemType?.name ?? '',
-              unit: cargo.lotCount != null ? 'LOT' : itemType?.unit ?? '',
-            );
       return Padding(
         key: ValueKey(cargo.id),
         padding: const EdgeInsets.only(top: 8),
-        child: CargoTile(
-          customerLabel: customer?.shortName ?? '',
-          customerColor: customer?.color ?? '',
-          title: _cargoTitle(cargo, itemType, process),
-          route:
-              '(${placeLabel(cargo.requesterId)}) '
-              '${placeLabel(cargo.pickedUpPlaceId)} → $destination',
-          footer: footer,
+        child: LoadedCargoTile(
+          cargo: cargo,
+          footer: stop == null || planned == null
+              ? null
+              : _DropOffActions(cargo: cargo, stop: stop, planned: planned),
           highlighted: planned ?? false,
         ),
       );
@@ -819,15 +788,11 @@ class _DropOffActions extends ConsumerStatefulWidget {
     required this.cargo,
     required this.stop,
     required this.planned,
-    required this.name,
-    required this.unit,
   });
 
   final Cargo cargo;
   final Stop stop;
   final bool planned;
-  final String name;
-  final String unit;
 
   @override
   ConsumerState<_DropOffActions> createState() => _DropOffActionsState();
@@ -894,11 +859,18 @@ class _DropOffActionsState extends ConsumerState<_DropOffActions> {
   }
 
   Future<void> _openPartial(int remaining) async {
+    final cargo = widget.cargo;
+    final itemType = (ref.read(itemTypesProvider).value ?? const <ItemType>[])
+        .where((i) => i.id == cargo.itemTypeId)
+        .firstOrNull;
+    final process = (ref.read(processesProvider).value ?? const <Process>[])
+        .where((p) => p.id == cargo.processId)
+        .firstOrNull;
     final amount = await showModalBottomSheet<int>(
       context: context,
       builder: (_) => _PartialSheet(
-        name: widget.name,
-        unit: widget.unit,
+        name: process?.name ?? itemType?.name ?? '',
+        unit: cargo.lotCount != null ? 'LOT' : itemType?.unit ?? '',
         remaining: remaining,
       ),
     );
@@ -1252,32 +1224,5 @@ String _recordTitle(
     final done = partials.fold(0, (sum, e) => sum + (e.lotCount ?? e.qty ?? 0));
     return '$name 나머지 ${_amount(total - done, unit)}';
   }
-  return _cargoTitle(cargo, itemType, process, showRemaining: false);
-}
-
-/// 물건 제목. 예: BK 10 LOT · 1,200 PNL / BK 6/10 LOT / 제판 3종
-String _cargoTitle(
-  Cargo cargo,
-  ItemType? itemType,
-  Process? process, {
-  bool showRemaining = true,
-}) {
-  final unit = itemType?.unit ?? '';
-  final lotCount = cargo.lotCount;
-  final qty = cargo.qty;
-  if (lotCount == null) {
-    final name = itemType?.name ?? '';
-    if (qty == null) return name;
-    final remaining = cargo.remainingQty;
-    return showRemaining && remaining != null && remaining != qty
-        ? '$name $remaining/${formatNumber(qty)}$unit'
-        : '$name ${formatNumber(qty)}$unit';
-  }
-  final remaining = cargo.remainingLot;
-  final lot = showRemaining && remaining != null && remaining != lotCount
-      ? '$remaining/$lotCount LOT'
-      : '$lotCount LOT';
-  final parts = ['${process?.name ?? itemType?.name ?? ''} $lot'];
-  if (qty != null) parts.add('${formatNumber(qty)} $unit');
-  return parts.join(' · ');
+  return cargoTitle(cargo, itemType, process, showRemaining: false);
 }

@@ -5,7 +5,10 @@ import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/labeled_field.dart';
 import 'package:drivelog/core/widgets/submit_button.dart';
+import 'package:drivelog/core/widgets/secondary_button.dart';
+import 'package:drivelog/features/cargo/cargo_models.dart';
 import 'package:drivelog/features/cargo/cargo_repository.dart';
+import 'package:drivelog/features/cargo/loaded_cargo_tile.dart';
 import 'package:drivelog/features/masters/master_models.dart';
 import 'package:drivelog/features/masters/masters_repository.dart';
 import 'package:drivelog/features/shift/shift_models.dart';
@@ -30,6 +33,7 @@ class _ShiftEndScreenState extends ConsumerState<ShiftEndScreen> {
   late DateTime _now;
   late final Timer _timer;
   DateTime? _endedAt;
+  bool _handedOver = false;
   bool _loading = false;
   String? _error;
 
@@ -114,6 +118,11 @@ class _ShiftEndScreenState extends ConsumerState<ShiftEndScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final vehicle = vehicles.where((v) => v.id == shift.vehicleId).firstOrNull;
+    final loaded = ref.watch(loadedCargosProvider);
+    final left = loaded.value ?? const <Cargo>[];
+    final blocked =
+        (loaded.isLoading && !loaded.hasValue) ||
+        (left.isNotEmpty && !_handedOver);
     final km = int.tryParse(_kmController.text);
     final driven = km != null && km >= shift.startKm
         ? ' · 오늘 ${formatNumber(km - shift.startKm)}km'
@@ -147,6 +156,15 @@ class _ShiftEndScreenState extends ConsumerState<ShiftEndScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (left.isNotEmpty) ...[
+                        _LeftCargos(
+                          cargos: left,
+                          handedOver: _handedOver,
+                          onHandOver: () =>
+                              setState(() => _handedOver = !_handedOver),
+                        ),
+                        const SizedBox(height: 24),
+                      ],
                       LabeledField(
                         label: '종료 계기판 km',
                         controller: _kmController,
@@ -172,7 +190,7 @@ class _ShiftEndScreenState extends ConsumerState<ShiftEndScreen> {
                 label: _loading
                     ? '끝내는 중…'
                     : '근무 종료 · ${formatTime(_endedAt ?? _now)}',
-                onPressed: _loading ? null : () => _submit(shift),
+                onPressed: _loading || blocked ? null : () => _submit(shift),
                 error: _error,
               ),
             ],
@@ -244,6 +262,67 @@ class _SummaryCell extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 인계 안 한 물건. 지금 인계하러 돌아가거나, 다음 근무자에게 넘긴다고 고른다.
+class _LeftCargos extends StatelessWidget {
+  const _LeftCargos({
+    required this.cargos,
+    required this.handedOver,
+    required this.onHandOver,
+  });
+
+  final List<Cargo> cargos;
+  final bool handedOver;
+  final VoidCallback onHandOver;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '인계 안 한 물건 ${cargos.length}건',
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        ),
+        for (final cargo in cargos)
+          Padding(
+            key: ValueKey(cargo.id),
+            padding: const EdgeInsets.only(top: 8),
+            child: LoadedCargoTile(cargo: cargo),
+          ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: SecondaryButton(
+                label: '지금 인계 기록',
+                height: 48,
+                fontSize: 15,
+                onPressed: () => context.pop(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: SecondaryButton(
+                label: handedOver ? '넘김 ✓' : '다음 근무자에게 넘김',
+                height: 48,
+                fontSize: 15,
+                onPressed: onHandOver,
+              ),
+            ),
+          ],
+        ),
+        if (!handedOver) ...[
+          const SizedBox(height: 6),
+          const Text(
+            '인계하거나 넘김을 눌러야 근무를 끝낼 수 있습니다.',
+            style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+          ),
+        ],
+      ],
     );
   }
 }
