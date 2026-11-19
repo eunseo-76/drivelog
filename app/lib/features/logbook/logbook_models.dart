@@ -28,3 +28,24 @@ class ShiftLogbook {
     );
   }
 }
+
+/// 월별 목록의 근무 한 줄. 회차 수, 인수·인계 수를 함께.
+class ShiftListItem {
+  const ShiftListItem({
+    required this.shift,
+    required this.runCount,
+    required this.cargoEventCount,
+  });
+
+  final Shift shift;
+  final int runCount;
+  final int cargoEventCount;
+
+  factory ShiftListItem.fromJson(Map<String, dynamic> json) {
+    return ShiftListItem(
+      shift: Shift.fromJson(json),
+      runCount: json['run_count'] as int,
+      cargoEventCount: json['cargo_event_count'] as int,
+    );
+  }
+}
