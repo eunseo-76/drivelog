@@ -48,7 +48,7 @@ class _RunsList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final shift = logbook.shift;
-    final vehicles = ref.watch(vehiclesProvider).value ?? const <Vehicle>[];
+    final vehicles = ref.watch(allVehiclesProvider).value ?? const <Vehicle>[];
     final vehicle = vehicles.where((v) => v.id == shift.vehicleId).firstOrNull;
     final summary = ShiftSummary.count(
       runs: logbook.runs,

@@ -24,11 +24,15 @@ class MastersRepository {
     }
   }
 
-  /// 사용 중인 차량
+  /// 사용 중인 차량. 근무 시작에서 고른다.
   Future<List<Vehicle>> fetchVehicles() async {
-    final vehicles = await _fetchList('vehicles/', Vehicle.fromJson);
+    final vehicles = await fetchAllVehicles();
     return vehicles.where((vehicle) => vehicle.active).toList();
   }
+
+  /// 사용 중지된 차량까지 전부. 지난 기록의 차량 이름을 보여 줄 때.
+  Future<List<Vehicle>> fetchAllVehicles() =>
+      _fetchList('vehicles/', Vehicle.fromJson);
 
   /// 사용 중인 거래처
   Future<List<Place>> fetchPlaces() async {
@@ -75,6 +79,11 @@ final mastersRepositoryProvider = Provider<MastersRepository>((ref) {
 
 final vehiclesProvider = FutureProvider<List<Vehicle>>((ref) {
   return ref.watch(mastersRepositoryProvider).fetchVehicles();
+});
+
+/// 사용 중지된 차량까지 전부. 지난 기록용.
+final allVehiclesProvider = FutureProvider<List<Vehicle>>((ref) {
+  return ref.watch(mastersRepositoryProvider).fetchAllVehicles();
 });
 
 final settingsProvider = FutureProvider<Map<String, String>>((ref) {

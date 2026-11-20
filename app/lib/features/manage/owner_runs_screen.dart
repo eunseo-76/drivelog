@@ -5,6 +5,7 @@ import 'package:drivelog/features/logbook/logbook_models.dart';
 import 'package:drivelog/features/logbook/logbook_repository.dart';
 import 'package:drivelog/features/logbook/shift_runs_view.dart';
 import 'package:drivelog/features/manage/manage_repository.dart';
+import 'package:drivelog/features/masters/master_models.dart';
 import 'package:drivelog/features/masters/masters_repository.dart';
 import 'package:drivelog/features/shift/shift_models.dart';
 import 'package:drivelog/features/shift/shift_summary.dart';
@@ -131,7 +132,7 @@ class _Header extends StatelessWidget {
             _ShiftPager(shift: shift, filter: filter),
             const SizedBox(height: 6),
           ],
-          _Filters(filter: filter),
+          _Filters(filter: filter, shift: shift),
           if (stats case final stats?) ...[
             const SizedBox(height: 10),
             StatRow(items: stats, compact: true),
@@ -213,73 +214,182 @@ class _Arrow extends StatelessWidget {
   }
 }
 
-/// 차량▼ · 기사▼. 고르지 않으면 전체.
+/// 차량▼ · 기사▼. 고른 뒤 지금 근무가 맞으면 그대로, 아니면 그 조건의 최근 근무.
 class _Filters extends ConsumerWidget {
-  const _Filters({required this.filter});
+  const _Filters({required this.filter, this.shift});
 
   final ShiftFilter filter;
+  final Shift? shift;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final vehicles = ref.watch(vehiclesProvider).value ?? const [];
+    final vehicles = ref.watch(allVehiclesProvider).value ?? const <Vehicle>[];
     final drivers = ref.watch(driversProvider).value ?? const <Driver>[];
-    final vehicle = vehicles.where((v) => v.id == filter.vehicleId).firstOrNull;
-    final driver = drivers.where((d) => d.id == filter.driverId).firstOrNull;
 
     return Row(
       children: [
         Expanded(
-          child: _FilterButton(
+          child: _FilterDropdown(
             label: '차량',
-            value: vehicle == null
-                ? '전체'
-                : '${vehicle.modelName} ${vehicle.name}',
+            selected: filter.vehicleId,
+            options: [
+              (id: null, label: '전체'),
+              for (final v in vehicles)
+                (id: v.id, label: '${v.modelName} ${v.name}'),
+            ],
+            onSelected: (id) =>
+                _apply(context, (vehicleId: id, driverId: filter.driverId)),
           ),
         ),
         const SizedBox(width: 6),
         Expanded(
-          child: _FilterButton(label: '기사', value: driver?.name ?? '전체'),
+          child: _FilterDropdown(
+            label: '기사',
+            selected: filter.driverId,
+            options: [
+              (id: null, label: '전체'),
+              for (final d in drivers) (id: d.id, label: d.name),
+            ],
+            onSelected: (id) =>
+                _apply(context, (vehicleId: filter.vehicleId, driverId: id)),
+          ),
         ),
       ],
+    );
+  }
+
+  void _apply(BuildContext context, ShiftFilter next) {
+    final current = shift;
+    final keep = current != null && _matches(current, next);
+    context.replace(ownerRunsLocation(next, shiftId: keep ? current.id : null));
+  }
+}
+
+bool _matches(Shift shift, ShiftFilter filter) =>
+    (filter.vehicleId == null || filter.vehicleId == shift.vehicleId) &&
+    (filter.driverId == null || filter.driverId == shift.driverId);
+
+/// 고를 것 하나. id가 null이면 전체.
+typedef _Option = ({String? id, String label});
+
+/// 차량▼ · 기사▼ 상자. 누르면 바로 아래에 같은 너비의 목록이 펼쳐진다.
+class _FilterDropdown extends StatelessWidget {
+  const _FilterDropdown({
+    required this.label,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final List<_Option> options;
+  final String? selected;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = options.where((o) => o.id == selected).firstOrNull;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return MenuAnchor(
+          alignmentOffset: const Offset(0, 4),
+          style: MenuStyle(
+            backgroundColor: const WidgetStatePropertyAll(AppColors.background),
+            elevation: const WidgetStatePropertyAll(0),
+            padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+            minimumSize: WidgetStatePropertyAll(Size(width, 0)),
+            maximumSize: WidgetStatePropertyAll(Size(width, double.infinity)),
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: const BorderSide(color: AppColors.borderSoft),
+              ),
+            ),
+          ),
+          menuChildren: [
+            for (final option in options)
+              MenuItemButton(
+                onPressed: () => onSelected(option.id),
+                style: ButtonStyle(
+                  minimumSize: WidgetStatePropertyAll(Size(width, 44)),
+                  padding: const WidgetStatePropertyAll(
+                    EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  overlayColor: const WidgetStatePropertyAll(
+                    Colors.transparent,
+                  ),
+                ),
+                child: Text(
+                  option.label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textPrimary,
+                    fontWeight: option.id == selected
+                        ? FontWeight.w700
+                        : FontWeight.w400,
+                  ),
+                ),
+              ),
+          ],
+          builder: (context, controller, _) => _FilterBox(
+            label: label,
+            value: current?.label ?? '전체',
+            onTap: () =>
+                controller.isOpen ? controller.close() : controller.open(),
+          ),
+        );
+      },
     );
   }
 }
 
 /// 테두리 상자: 작은 이름 + 굵은 값 + ▼.
-class _FilterButton extends StatelessWidget {
-  const _FilterButton({required this.label, required this.value});
+class _FilterBox extends StatelessWidget {
+  const _FilterBox({
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
 
   final String label;
   final String value;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              value,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.border),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            Text(
+              label,
+              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
             ),
-          ),
-          const Text(
-            '▼',
-            style: TextStyle(fontSize: 11, color: AppColors.textMuted),
-          ),
-        ],
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                value,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const Text(
+              '▼',
+              style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+            ),
+          ],
+        ),
       ),
     );
   }

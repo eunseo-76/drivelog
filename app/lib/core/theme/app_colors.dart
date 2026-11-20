@@ -29,6 +29,9 @@ abstract final class AppColors {
   /// 보조 버튼 테두리
   static const border = Color(0xffc9c9c4);
 
+  /// border보다 연한 테두리: 시트의 손잡이, 고르기 버튼
+  static const borderSoft = Color(0xffdadad6);
+
   static const divider = Color(0xfff0f0ee);
 
   static const error = Color(0xffd32f2f);
