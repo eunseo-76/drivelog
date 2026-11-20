@@ -3,7 +3,8 @@
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
 from logbook import queries
@@ -11,7 +12,7 @@ from masters.models import Vehicle
 
 from . import services
 from .models import Cargo, CargoEvent, CargoEventKind, Run, Shift, Stop
-from .permissions import LogbookPermissions
+from .permissions import LogbookPermissions, can_view_all_logbook
 from .serializers import (
     CargoDropOffEditInput,
     CargoDropOffInput,
@@ -54,28 +55,57 @@ def _filter_by_shift(queryset, request):
 
 
 class ShiftViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
-    """근무. 자기 근무만 보고, 시작·종료한다."""
+    """근무. 시작·종료는 자기 근무만. 보기는 권한에 따라 다른 기사의 근무도."""
 
     serializer_class = ShiftSerializer
     permission_classes = [LogbookPermissions]
 
     def get_queryset(self):
-        return Shift.objects.filter(driver=self.request.user).select_related("vehicle")
+        if self.request.method in SAFE_METHODS:
+            shifts = queries.find_visible_shifts(self.request.user)
+        else:
+            # 쓰기는 자기 근무만. 대표의 수정은 ✎를 만들 때 넓힌다.
+            shifts = Shift.objects.filter(driver=self.request.user)
+        return shifts.select_related("vehicle")
+
+    def _filtered_shifts(self):
+        """?driver=, ?vehicle=, ?month=, ?open= 조건의 근무. 남의 근무를 권한 없이 찾으면 403."""
+        query = _validated_query(ShiftListQuery, self.request)
+        driver = query.get("driver")
+        user = self.request.user
+        if driver not in (None, user.pk) and not can_view_all_logbook(user):
+            raise PermissionDenied
+        return queries.find_shifts(
+            user,
+            driver=driver,
+            vehicle=query.get("vehicle"),
+            month=query.get("month"),
+            only_open=query.get("open", False),
+        ).select_related("vehicle")
 
     def list(self, request):
-        query = _validated_query(ShiftListQuery, request)
-        shifts = queries.find_driver_shifts(request.user, month=query.get("month"))
-        if query.get("open"):
-            shifts = shifts.filter(ended_at__isnull=True)
-        return Response(ShiftListSerializer(shifts, many=True).data)
+        return Response(ShiftListSerializer(self._filtered_shifts(), many=True).data)
 
     @action(detail=False, methods=["get"])
     def latest(self, request):
-        """가장 최근 근무. 없으면 404."""
-        shift = self.get_queryset().first()
+        """조건에 맞는 가장 최근 근무. 없으면 404."""
+        shift = self._filtered_shifts().first()
         if shift is None:
             raise NotFound
         return Response(ShiftSerializer(shift).data)
+
+    @action(detail=True, methods=["get"])
+    def adjacent(self, request, pk=None):
+        """목록과 같은 조건에서 바로 앞·뒤 근무의 id. 없으면 null."""
+        previous, following = queries.find_adjacent_shifts(
+            self.get_object(), self._filtered_shifts()
+        )
+        return Response(
+            {
+                "previous": previous and str(previous.pk),
+                "next": following and str(following.pk),
+            }
+        )
 
     def create(self, request):
         data = _validated(ShiftStartInput, request)

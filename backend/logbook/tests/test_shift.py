@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 import pytest
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 from core.errors import ErrorCode
 from logbook import services
@@ -8,12 +11,13 @@ from logbook.models import (
     Cargo,
     CargoEvent,
     CargoEventKind,
+    DepartSource,
     Run,
     Shift,
     Stop,
 )
 from logbook.tests.conftest import at
-from masters.models import Customer, ItemType, Place
+from masters.models import Customer, ItemType, Place, Setting, SettingKey
 
 
 @pytest.mark.django_db
@@ -100,3 +104,57 @@ def test_끝난_근무는_취소하지_못한다(driver, make_shift):
         services.cancel_shift(user=driver, shift=shift, version=shift.version)
 
     assert exc_info.value.code == ErrorCode.SHIFT_ALREADY_ENDED
+
+
+def _ended_hours_ago(make_shift, hours):
+    """hours시간 전에 끝난 근무."""
+    ended_at = timezone.now() - timedelta(hours=hours)
+    return make_shift(ended_at - timedelta(hours=8), ended_at)
+
+
+@pytest.mark.django_db
+def test_근무_종료_23시간_뒤에는_고칠_수_있다(make_shift):
+    shift = _ended_hours_ago(make_shift, 23)
+
+    shift = services.edit_shift(shift=shift, version=shift.version, end_km=1200)
+
+    assert shift.end_km == 1200
+
+
+@pytest.mark.django_db
+def test_근무_종료_25시간_뒤에는_고칠_수_없다(make_shift):
+    shift = _ended_hours_ago(make_shift, 25)
+
+    with pytest.raises(ValidationError) as exc_info:
+        services.edit_shift(shift=shift, version=shift.version, end_km=1200)
+
+    assert exc_info.value.code == ErrorCode.EDIT_WINDOW_CLOSED
+
+
+@pytest.mark.django_db
+def test_수정_기한_설정을_늘리면_25시간_뒤에도_고칠_수_있다(make_shift):
+    Setting.objects.filter(key=SettingKey.RECORD_EDIT_HOURS).update(value="48")
+    shift = _ended_hours_ago(make_shift, 25)
+
+    shift = services.edit_shift(shift=shift, version=shift.version, end_km=1200)
+
+    assert shift.end_km == 1200
+
+
+@pytest.mark.django_db
+def test_기한이_지난_근무의_정차도_지울_수_없다(driver, make_shift):
+    shift = _ended_hours_ago(make_shift, 25)
+    stop = Stop.objects.create(
+        shift=shift,
+        place=Place.objects.create(name="티엘비", short_name="TLB"),
+        arrive_source=ArriveSource.MANUAL,
+        arrived_at=shift.started_at + timedelta(hours=1),
+        departed_at=shift.started_at + timedelta(hours=2),
+        depart_source=DepartSource.BUTTON,
+        created_by=driver,
+    )
+
+    with pytest.raises(ValidationError) as exc_info:
+        services.delete_stop(user=driver, stop=stop, version=stop.version)
+
+    assert exc_info.value.code == ErrorCode.EDIT_WINDOW_CLOSED

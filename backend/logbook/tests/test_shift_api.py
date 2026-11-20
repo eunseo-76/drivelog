@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from django.contrib.auth.models import Group, Permission
 from rest_framework.test import APIClient
 
 from logbook.models import (
@@ -13,7 +14,7 @@ from logbook.models import (
     Stop,
 )
 from logbook.tests.conftest import at
-from masters.models import Customer, ItemType, Place
+from masters.models import Customer, ItemType, Place, Vehicle
 
 
 @pytest.fixture
@@ -165,3 +166,124 @@ def test_잘못된_달은_400(api):
     response = api.get("/api/v1/shifts/?month=2026-13")
 
     assert response.status_code == 400
+
+
+@pytest.fixture
+def owner(django_user_model):
+    """모든 기사의 운행 기록 보기 권한과 근무 수정 권한이 있는 대표."""
+    user = django_user_model.objects.create_user(username="강대표", password="test")
+    group = Group.objects.create(name="admin")
+    group.permissions.add(
+        *Permission.objects.filter(codename__in=["view_all_logbook", "change_shift"])
+    )
+    user.groups.add(group)
+    return user
+
+
+@pytest.fixture
+def owner_api(owner):
+    client = APIClient()
+    client.force_authenticate(owner)
+    return client
+
+
+@pytest.mark.django_db
+def test_대표는_다른_기사의_운행_기록을_본다(owner_api, make_shift):
+    shift = make_shift(at(8))
+
+    response = owner_api.get(f"/api/v1/shifts/{shift.id}/logbook/")
+
+    assert response.status_code == 200
+    assert response.json()["shift"]["id"] == str(shift.id)
+
+
+@pytest.mark.django_db
+def test_대표도_다른_기사의_근무는_고칠_수_없다(owner_api, make_shift):
+    shift = make_shift(at(8), at(18))
+
+    response = owner_api.patch(
+        f"/api/v1/shifts/{shift.id}/", {"end_km": 1200, "version": shift.version}, format="json"
+    )
+
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_driver를_안_주면_대표도_자기_근무만(owner_api, make_shift):
+    make_shift(at(20))
+
+    response = owner_api.get("/api/v1/shifts/?open=true")
+
+    assert response.json() == []
+
+
+@pytest.mark.django_db
+def test_대표는_모든_기사의_근무를_본다(owner_api, owner, make_shift):
+    driver_shift = make_shift(at(8), at(18))
+    owner_shift = make_shift(at(9), at(19), driver=owner, created_by=owner)
+
+    response = owner_api.get("/api/v1/shifts/?driver=all")
+
+    assert [item["id"] for item in response.json()] == [str(owner_shift.id), str(driver_shift.id)]
+
+
+@pytest.mark.django_db
+def test_대표는_한_기사의_근무만_골라_본다(owner_api, owner, driver, make_shift):
+    driver_shift = make_shift(at(8), at(18))
+    make_shift(at(9), at(19), driver=owner, created_by=owner)
+
+    response = owner_api.get(f"/api/v1/shifts/?driver={driver.id}")
+
+    assert [item["id"] for item in response.json()] == [str(driver_shift.id)]
+
+
+@pytest.mark.django_db
+def test_권한_없이_모든_기사를_찾으면_403(api):
+    response = api.get("/api/v1/shifts/?driver=all")
+
+    assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_권한_없이_다른_기사를_찾으면_403(api, owner):
+    response = api.get(f"/api/v1/shifts/?driver={owner.id}")
+
+    assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_driver가_all도_id도_아니면_400(api):
+    response = api.get("/api/v1/shifts/?driver=kim")
+
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_차량을_주면_그_차의_근무만(owner_api, make_shift):
+    first = make_shift(at(8), at(18))
+    other_vehicle = Vehicle.objects.create(name="2호")
+    make_shift(at(8, day=16), at(18, day=16), vehicle=other_vehicle)
+
+    response = owner_api.get(f"/api/v1/shifts/?driver=all&vehicle={first.vehicle_id}")
+
+    assert [item["id"] for item in response.json()] == [str(first.id)]
+
+
+@pytest.mark.django_db
+def test_이전_다음_근무(owner_api, make_shift):
+    first = make_shift(at(8, day=14), at(18, day=14))
+    middle = make_shift(at(8, day=15), at(18, day=15))
+    last = make_shift(at(8, day=16), at(18, day=16))
+
+    response = owner_api.get(f"/api/v1/shifts/{middle.id}/adjacent/?driver=all")
+
+    assert response.json() == {"previous": str(first.id), "next": str(last.id)}
+
+
+@pytest.mark.django_db
+def test_처음과_끝_근무의_이전_다음은_null(api, make_shift):
+    only = make_shift(at(8), at(18))
+
+    response = api.get(f"/api/v1/shifts/{only.id}/adjacent/")
+
+    assert response.json() == {"previous": None, "next": None}

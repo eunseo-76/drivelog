@@ -3,7 +3,7 @@ from django.urls import include, path
 from knox.views import LogoutAllView, LogoutView
 from rest_framework.routers import DefaultRouter
 
-from accounts.views import LoginView
+from accounts.views import LoginView, UserViewSet
 from logbook.views import CargoEventViewSet, CargoViewSet, RunViewSet, ShiftViewSet, StopViewSet
 from masters.views import (
     CustomerViewSet,
@@ -15,6 +15,7 @@ from masters.views import (
 )
 
 router = DefaultRouter()
+router.register("users", UserViewSet)
 router.register("customers", CustomerViewSet)
 router.register("vehicles", VehicleViewSet)
 router.register("item-types", ItemTypeViewSet)

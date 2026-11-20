@@ -47,7 +47,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           .read(authRepositoryProvider)
           .login(username: username, password: password);
       if (!mounted) return;
-      context.go('/shift/start');
+      context.go('/landing');
     } on ApiError catch (e) {
       if (!mounted) return;
       setState(() => _error = _messageFor(e));

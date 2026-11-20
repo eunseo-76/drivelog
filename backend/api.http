@@ -47,6 +47,18 @@ Authorization: Token {{login.response.body.token}}
 GET {{host}}/shifts/{{shift.response.body.id}}/logbook/
 Authorization: Token {{login.response.body.token}}
 
+### 2-5. 대표: 모든 기사의 이번 달 근무 (기사는 403)
+GET {{host}}/shifts/?driver=all&month=2026-11
+Authorization: Token {{login.response.body.token}}
+
+### 2-6. 이전·다음 근무 (같은 차량, 모든 기사)
+GET {{host}}/shifts/{{shift.response.body.id}}/adjacent/?driver=all&vehicle={{vehicle}}
+Authorization: Token {{login.response.body.token}}
+
+### 2-7. 대표: 기사 목록 (기사는 403)
+GET {{host}}/users/?group=driver
+Authorization: Token {{login.response.body.token}}
+
 ### 3. 도착: 기지
 # @name stopBase
 POST {{host}}/stops/

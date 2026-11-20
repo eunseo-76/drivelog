@@ -1,6 +1,17 @@
 import 'package:drivelog/features/cargo/cargo_models.dart';
 import 'package:drivelog/features/shift/shift_models.dart';
 
+/// 대표 회차 목록의 조건. null이면 전체.
+typedef ShiftFilter = ({String? vehicleId, String? driverId});
+
+extension ShiftFilterQuery on ShiftFilter {
+  /// 서버 조건. 기사를 안 고르면 driver=all.
+  Map<String, String> get query => {
+    'driver': driverId ?? 'all',
+    'vehicle': ?vehicleId,
+  };
+}
+
 /// 근무 하나의 운행 기록 (`GET shifts/<id>/logbook/`).
 class ShiftLogbook {
   const ShiftLogbook({

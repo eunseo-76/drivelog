@@ -2,6 +2,7 @@
 class Shift {
   const Shift({
     required this.id,
+    required this.driverId,
     required this.vehicleId,
     required this.shiftType,
     required this.workDate,
@@ -13,6 +14,7 @@ class Shift {
   });
 
   final String id;
+  final String driverId;
   final String vehicleId;
   final String shiftType;
   final DateTime workDate;
@@ -26,6 +28,7 @@ class Shift {
     final endedAt = json['ended_at'] as String?;
     return Shift(
       id: json['id'] as String,
+      driverId: json['driver'] as String,
       vehicleId: json['vehicle'] as String,
       shiftType: json['shift_type'] as String,
       workDate: DateTime.parse(json['work_date'] as String),

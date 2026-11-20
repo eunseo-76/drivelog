@@ -223,11 +223,13 @@ class SettingKey(models.TextChoices):
     KAKAO_CLOSING = "kakao_closing", "카톡 끝맺음 문구"
     MIN_APP_VERSION = "min_app_version", "앱 최소 버전"
     RUN_GAP_NOTICE_MINUTES = "run_gap_notice_minutes", "회차 간격 표시 기준(분)"
+    RECORD_EDIT_HOURS = "record_edit_hours", "기록 수정 기한(근무 종료 후 시간)"
 
 
 TIME_KEYS = {SettingKey.DAY_SHIFT_START, SettingKey.NIGHT_SHIFT_START}
 TIME_PATTERN = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 VERSION_PATTERN = re.compile(r"\d+\.\d+\.\d+")
+NUMBER_KEYS = {SettingKey.RUN_GAP_NOTICE_MINUTES, SettingKey.RECORD_EDIT_HOURS}
 NUMBER_PATTERN = re.compile(r"\d+")
 
 
@@ -274,13 +276,11 @@ class Setting(BaseModel):
                     )
                 }
             )
-        if self.key == SettingKey.RUN_GAP_NOTICE_MINUTES and not NUMBER_PATTERN.fullmatch(
-            self.value
-        ):
+        if self.key in NUMBER_KEYS and not NUMBER_PATTERN.fullmatch(self.value):
             raise ValidationError(
                 {
                     "value": ValidationError(
-                        "분은 숫자로만 넣어 주세요. 예: 60",
+                        "숫자로만 넣어 주세요. 예: 60",
                         code=ErrorCode.INVALID_NUMBER_FORMAT,
                     )
                 }
