@@ -109,7 +109,31 @@ def _find_retry(model, id, user):
 
 
 def _check_editable(record):
-    """기사가 지금 고칠 수 있는 기록인지 확인한다. (수정 가능 시점 정해지면 넣기. 지금은 제한 없음)"""
+    """고칠 수 있는 기록인지. 근무가 끝나고 record_edit_hours가 지나면 막는다(ADR 0011)."""
+    shift = _shift_of(record)
+    if shift.ended_at is None:
+        return
+    hours = int(get_setting(SettingKey.RECORD_EDIT_HOURS))
+    if timezone.now() > shift.ended_at + timedelta(hours=hours):
+        raise ValidationError(
+            f"근무 종료 후 {hours}시간이 지나 고칠 수 없습니다.",
+            code=ErrorCode.EDIT_WINDOW_CLOSED,
+        )
+
+
+def _shift_of(record):
+    """기록이 속한 근무. 물건은 인수한 정차의 근무."""
+    match record:
+        case Shift():
+            return record
+        case Stop() | Run():
+            return record.shift
+        case CargoEvent():
+            return record.stop.shift
+        case Cargo():
+            pickup = CargoEvent.objects.get(cargo=record, kind=CargoEventKind.PICKUP)
+            return pickup.stop.shift
+    raise TypeError(f"운행 기록이 아닙니다: {type(record).__name__}")
 
 
 def _check_version(record, version):
