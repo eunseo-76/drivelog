@@ -14,7 +14,14 @@ MASTER_MODELS = [
     "routestandard",
 ]
 LOGBOOK_MODELS = ["shift", "run", "stop", "cargo", "cargoevent"]
-ADMIN_MENUS = ["view_status", "view_analysis", "view_driver_detail", "export_excel", "view_history"]
+ADMIN_MENUS = [
+    "view_status",
+    "view_analysis",
+    "view_driver_detail",
+    "export_excel",
+    "view_history",
+    "view_all_logbook",
+]
 VIEWER_MENUS = ["view_status", "view_analysis"]
 
 

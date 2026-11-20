@@ -2,6 +2,7 @@
 
 from rest_framework import serializers
 
+from logbook.queries import ALL_DRIVERS
 from masters.models import Customer, ItemType, Place, Process, Vehicle
 
 from .models import (
@@ -36,10 +37,17 @@ class ShiftSerializer(serializers.ModelSerializer):
 
 
 class ShiftListQuery(serializers.Serializer):
-    """근무 목록 조건. month는 2026-11 형식."""
+    """근무 목록 조건. month는 2026-11 형식, driver는 기사 id 또는 all."""
 
     open = serializers.BooleanField(required=False)
     month = serializers.DateField(required=False, input_formats=["%Y-%m"])
+    driver = serializers.CharField(required=False)
+    vehicle = serializers.UUIDField(required=False)
+
+    def validate_driver(self, value):
+        if value == ALL_DRIVERS:
+            return value
+        return serializers.UUIDField().to_internal_value(value)
 
 
 class ShiftListSerializer(ShiftSerializer):

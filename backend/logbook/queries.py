@@ -6,6 +6,7 @@ from django.db.models import Count, Exists, OuterRef, Prefetch, QuerySet, Subque
 from django.db.models.functions import Coalesce
 
 from logbook.models import Cargo, CargoEvent, CargoEventKind, Run, Shift, Stop
+from logbook.permissions import can_view_all_logbook
 from masters.models import Vehicle
 
 
@@ -50,12 +51,50 @@ def find_shift_logbook(shift):
     )
 
 
-def find_driver_shifts(user, *, month=None):
-    """기사의 근무 목록. 회차 수, 인수·인계 수를 함께. month는 그 달 1일(date).
+ALL_DRIVERS = "all"
+
+
+def find_visible_shifts(user):
+    """볼 수 있는 근무. 모든 기사의 운행 기록 보기 권한이 있으면 전부, 없으면 자기 것만."""
+    shifts = Shift.objects.all()
+    if not can_view_all_logbook(user):
+        shifts = shifts.filter(driver=user)
+    return shifts
+
+
+def find_shifts(user, *, driver=None, vehicle=None, month=None, only_open=False):
+    """근무 목록. 회차 수, 인수·인계 수를 함께.
+
+    driver: 없으면 자기 근무, ALL_DRIVERS면 모든 기사, id면 그 기사.
+    month: 그 달 1일(date). 볼 수 있는 범위는 find_visible_shifts를 따른다.
 
     역방향 조인(runs__)으로 세면 삭제 표시된 행이 섞이고, 두 가지를 함께 조인하면
     행이 곱해진다. 그래서 각각 서브쿼리로 센다.
     """
+    shifts = find_visible_shifts(user)
+    if driver is None:
+        shifts = shifts.filter(driver=user)
+    elif driver != ALL_DRIVERS:
+        shifts = shifts.filter(driver_id=driver)
+    if vehicle is not None:
+        shifts = shifts.filter(vehicle_id=vehicle)
+    if month is not None:
+        shifts = shifts.filter(work_date__year=month.year, work_date__month=month.month)
+    if only_open:
+        shifts = shifts.filter(ended_at__isnull=True)
+    return _with_counts(shifts)
+
+
+def find_adjacent_shifts(shift, shifts):
+    """shifts 안에서 shift 바로 앞과 바로 뒤에 시작한 근무. 없으면 None."""
+    others = shifts.exclude(pk=shift.pk)
+    previous = others.filter(started_at__lt=shift.started_at).order_by("-started_at").first()
+    following = others.filter(started_at__gt=shift.started_at).order_by("started_at").first()
+    return previous, following
+
+
+def _with_counts(shifts):
+    """근무마다 회차 수(run_count), 인수·인계 수(cargo_event_count)를 붙인다."""
     runs = (
         Run.objects.filter(shift=OuterRef("pk")).values("shift").annotate(n=Count("pk")).values("n")
     )
@@ -65,13 +104,10 @@ def find_driver_shifts(user, *, month=None):
         .annotate(n=Count("pk"))
         .values("n")
     )
-    shifts = Shift.objects.filter(driver=user).annotate(
+    return shifts.annotate(
         run_count=Coalesce(Subquery(runs), 0),
         cargo_event_count=Coalesce(Subquery(events), 0),
     )
-    if month is not None:
-        shifts = shifts.filter(work_date__year=month.year, work_date__month=month.month)
-    return shifts
 
 
 def find_driver_cargos(user):

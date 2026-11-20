@@ -51,6 +51,7 @@ class Shift(RecordModel):
             ("view_driver_detail", "기사 상세 보기"),
             ("export_excel", "엑셀 내보내기"),
             ("view_history", "수정 이력 보기"),
+            ("view_all_logbook", "모든 기사의 운행 기록 보기"),
         ]
         constraints = [
             models.CheckConstraint(
