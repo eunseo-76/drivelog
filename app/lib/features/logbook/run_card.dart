@@ -139,7 +139,7 @@ class _CargoChip extends ConsumerWidget {
   }
 }
 
-/// 회차 사이 간격 줄. 예: 다음 회차까지 80분
+/// 회차 사이 간격 줄: 가운데 글자, 양옆 점선. 예: 다음 회차까지 80분
 class RunGap extends StatelessWidget {
   const RunGap({super.key, required this.minutes});
 
@@ -148,20 +148,48 @@ class RunGap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          const Expanded(child: Divider(color: AppColors.border)),
+          const Expanded(child: _DashedLine()),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(
               '다음 회차까지 $minutes분',
-              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
             ),
           ),
-          const Expanded(child: Divider(color: AppColors.border)),
+          const Expanded(child: _DashedLine()),
         ],
       ),
     );
   }
+}
+
+/// 1px 가로 점선(설계서의 border dashed).
+class _DashedLine extends StatelessWidget {
+  const _DashedLine();
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(size: const Size.fromHeight(1), painter: _DashPainter());
+  }
+}
+
+class _DashPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.border
+      ..strokeWidth = 1;
+    for (double x = 0; x < size.width; x += 6) {
+      canvas.drawLine(Offset(x, 0), Offset(x + 3, 0), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashPainter oldDelegate) => false;
 }
