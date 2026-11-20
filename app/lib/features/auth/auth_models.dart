@@ -14,6 +14,13 @@ class User {
   final List<String> groups;
   final List<String> permissions;
 
+  /// 관리자(대표). 화면을 나누는 데만 쓰고, 권한 검사는 서버가 한다.
+  bool get isAdmin => groups.contains('admin');
+  bool get isViewer => groups.contains('viewer');
+
+  /// 운행 기록을 남기는 사람(기사, 대표)
+  bool get canDrive => groups.contains('driver');
+
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
       id: json['id'] as String,

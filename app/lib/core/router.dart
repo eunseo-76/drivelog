@@ -1,10 +1,14 @@
+import 'package:drivelog/core/home_shell.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
+import 'package:drivelog/features/auth/auth_models.dart';
 import 'package:drivelog/features/auth/landing_screen.dart';
 import 'package:drivelog/features/auth/login_screen.dart';
 import 'package:drivelog/features/cargo/pickup_screen.dart';
 import 'package:drivelog/features/logbook/my_records_screen.dart';
 import 'package:drivelog/features/logbook/run_detail_screen.dart';
 import 'package:drivelog/features/logbook/shift_runs_screen.dart';
+import 'package:drivelog/features/manage/coming_soon_screen.dart';
+import 'package:drivelog/features/manage/manage_settings_screen.dart';
 import 'package:drivelog/features/settings/settings_screen.dart';
 import 'package:drivelog/features/shift/shift_end_screen.dart';
 import 'package:drivelog/features/shift/shift_home_screen.dart';
@@ -28,7 +32,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (!hasAccount) {
         return here == '/login' ? null : '/login';
       }
-      return _shiftRedirect(ref.read(currentShiftProvider), here);
+      final user = ref.read(currentAccountProvider)?.user;
+      return _homeRedirect(user, ref.read(currentShiftProvider), here);
     },
     routes: [
       GoRoute(
@@ -36,13 +41,48 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const LandingScreen(),
       ),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
-      GoRoute(
-        path: '/shift/start',
-        builder: (context, state) => const ShiftStartScreen(),
-      ),
-      GoRoute(
-        path: '/shift/home',
-        builder: (context, state) => const ShiftHomeScreen(),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => HomeShell(shell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/shift/start',
+                builder: (context, state) => const ShiftStartScreen(),
+              ),
+              GoRoute(
+                path: '/shift/home',
+                builder: (context, state) => const ShiftHomeScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/status',
+                builder: (context, state) =>
+                    const ComingSoonScreen(title: '현황'),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/analysis',
+                builder: (context, state) =>
+                    const ComingSoonScreen(title: '분석'),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/manage',
+                builder: (context, state) => const ManageSettingsScreen(),
+              ),
+            ],
+          ),
+        ],
       ),
       GoRoute(
         path: '/shift/pickup',
@@ -80,15 +120,24 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-/// 근무 상태에 따른 이동. 랜딩·근무 시작·운행 홈에서만 정한다.
-String? _shiftRedirect(AsyncValue<Shift?> shift, String here) {
-  const decided = ['/landing', '/shift/start', '/shift/home'];
-  if (!decided.contains(here) || shift.isLoading) return null;
-  final String target;
-  if (shift.hasError || shift.value != null) {
-    target = '/shift/home';
-  } else {
-    target = '/shift/start';
+/// 역할과 근무 상태에 따른 첫 화면(설계서 01).
+/// 기사: 근무 시작 / 근무 중이면 운행 홈. 대표: 현황 / 근무 중이면 운행. 뷰어: 현황.
+String? _homeRedirect(User? user, AsyncValue<Shift?> shift, String here) {
+  const driveRoutes = ['/shift/start', '/shift/home'];
+  const manageRoutes = ['/status', '/analysis', '/manage'];
+  final canDrive = user?.canDrive ?? false;
+  final managing = user != null && (user.isAdmin || user.isViewer);
+
+  if (!canDrive) {
+    final driving = here == '/landing' || here.startsWith('/shift/');
+    return driving ? '/status' : null;
   }
+  if (!managing && manageRoutes.contains(here)) return '/landing';
+  if (here != '/landing' && !driveRoutes.contains(here)) return null;
+  if (shift.isLoading) return null;
+
+  final bool onShift = shift.hasError || shift.value != null;
+  if (here == '/landing' && managing && !onShift) return '/status';
+  final target = onShift ? '/shift/home' : '/shift/start';
   return here == target ? null : target;
 }

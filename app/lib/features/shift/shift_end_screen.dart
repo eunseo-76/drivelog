@@ -98,7 +98,7 @@ class _ShiftEndScreenState extends ConsumerState<ShiftEndScreen> {
     ref.invalidate(currentShiftProvider);
     await ref.read(currentShiftProvider.future);
     if (!mounted) return;
-    context.go('/shift/start');
+    context.go('/landing');
   }
 
   String _messageFor(ApiError error) {

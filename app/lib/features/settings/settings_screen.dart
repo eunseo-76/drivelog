@@ -1,4 +1,5 @@
 import 'package:drivelog/core/theme/app_colors.dart';
+import 'package:drivelog/core/widgets/settings_tile.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,46 +58,12 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
             const Divider(height: 1, color: AppColors.divider),
-            _SettingsItem(label: '내 기록', onTap: () => context.push('/records')),
-            const _SettingsItem(label: '비밀번호 변경'),
-            const _SettingsItem(label: '관리자에게 문의', trailing: '전화'),
-            const _SettingsItem(label: '로그아웃', showChevron: false),
+            SettingsTile(label: '내 기록', onTap: () => context.push('/records')),
+            const SettingsTile(label: '비밀번호 변경'),
+            const SettingsTile(label: '관리자에게 문의', trailing: '전화'),
+            const SettingsTile(label: '로그아웃', showChevron: false),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// 설정 한 줄. [onTap]이 없으면 회색으로 눌리지 않는다.
-class _SettingsItem extends StatelessWidget {
-  const _SettingsItem({
-    required this.label,
-    this.onTap,
-    this.trailing,
-    this.showChevron = true,
-  });
-
-  final String label;
-  final VoidCallback? onTap;
-  final String? trailing;
-  final bool showChevron;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = onTap == null ? AppColors.textMuted : AppColors.textPrimary;
-    return ListTile(
-      onTap: onTap,
-      enabled: onTap != null,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-      title: Text(label, style: TextStyle(fontSize: 16, color: color)),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (trailing case final text?)
-            Text(text, style: TextStyle(fontSize: 14, color: color)),
-          if (showChevron) Icon(Icons.chevron_right, color: color),
-        ],
       ),
     );
   }
