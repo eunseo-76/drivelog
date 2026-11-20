@@ -1,10 +1,18 @@
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/auth/landing_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:drivelog/features/auth/login_screen.dart';
+import 'package:drivelog/features/cargo/pickup_screen.dart';
+import 'package:drivelog/features/logbook/my_records_screen.dart';
+import 'package:drivelog/features/logbook/run_detail_screen.dart';
+import 'package:drivelog/features/logbook/shift_runs_screen.dart';
+import 'package:drivelog/features/settings/settings_screen.dart';
+import 'package:drivelog/features/shift/shift_end_screen.dart';
+import 'package:drivelog/features/shift/shift_home_screen.dart';
+import 'package:drivelog/features/shift/shift_models.dart';
+import 'package:drivelog/features/shift/shift_repository.dart';
+import 'package:drivelog/features/shift/shift_start_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
-import 'package:drivelog/features/auth/login_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
@@ -20,8 +28,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (!hasAccount) {
         return here == '/login' ? null : '/login';
       }
-      if (here == '/landing') return '/shift/start';
-      return null;
+      return _shiftRedirect(ref.read(currentShiftProvider), here);
     },
     routes: [
       GoRoute(
@@ -31,28 +38,57 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
         path: '/shift/start',
-        builder: (context, state) => const _ShiftStartPlaceholder(),
+        builder: (context, state) => const ShiftStartScreen(),
+      ),
+      GoRoute(
+        path: '/shift/home',
+        builder: (context, state) => const ShiftHomeScreen(),
+      ),
+      GoRoute(
+        path: '/shift/pickup',
+        builder: (context, state) => const PickupScreen(),
+      ),
+      GoRoute(
+        path: '/shift/end',
+        builder: (context, state) => const ShiftEndScreen(),
+      ),
+      GoRoute(
+        path: '/records',
+        builder: (context, state) => const MyRecordsScreen(),
+      ),
+      GoRoute(
+        path: '/logbook/:shiftId',
+        builder: (context, state) =>
+            ShiftRunsScreen(shiftId: state.pathParameters['shiftId']!),
+      ),
+      GoRoute(
+        path: '/logbook/:shiftId/runs/:runId',
+        builder: (context, state) => RunDetailScreen(
+          shiftId: state.pathParameters['shiftId']!,
+          runId: state.pathParameters['runId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => const SettingsScreen(),
       ),
     ],
   );
   ref.listen(accountsProvider, (_, _) => router.refresh());
+  ref.listen(currentShiftProvider, (_, _) => router.refresh());
   ref.onDispose(router.dispose);
   return router;
 });
 
-class _ShiftStartPlaceholder extends StatelessWidget {
-  const _ShiftStartPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('근무 시작')),
-      body: Center(
-        child: FilledButton(
-          onPressed: () => context.go('/login'),
-          child: const Text('로그인 화면으로'),
-        ),
-      ),
-    );
+/// 근무 상태에 따른 이동. 랜딩·근무 시작·운행 홈에서만 정한다.
+String? _shiftRedirect(AsyncValue<Shift?> shift, String here) {
+  const decided = ['/landing', '/shift/start', '/shift/home'];
+  if (!decided.contains(here) || shift.isLoading) return null;
+  final String target;
+  if (shift.hasError || shift.value != null) {
+    target = '/shift/home';
+  } else {
+    target = '/shift/start';
   }
+  return here == target ? null : target;
 }

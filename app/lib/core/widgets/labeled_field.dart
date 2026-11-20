@@ -1,5 +1,6 @@
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class LabeledField extends StatelessWidget {
   const LabeledField({
@@ -9,6 +10,9 @@ class LabeledField extends StatelessWidget {
     this.obscureText = false,
     this.suffix,
     this.autofillHints,
+    this.keyboardType,
+    this.inputFormatters,
+    this.trailingText,
   });
 
   final String label;
@@ -17,6 +21,9 @@ class LabeledField extends StatelessWidget {
   final bool obscureText;
   final Widget? suffix;
   final Iterable<String>? autofillHints;
+  final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
+  final String? trailingText;
 
   @override
   Widget build(BuildContext context) {
@@ -27,15 +34,30 @@ class LabeledField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        Row(
+          children: [
+            Text(
+              label,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            ),
+            const Spacer(),
+            if (trailingText != null)
+              Text(
+                trailingText!,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textMuted,
+                ),
+              ),
+          ],
         ),
         const SizedBox(height: 6),
         TextField(
           controller: controller,
           obscureText: obscureText,
           autofillHints: autofillHints,
+          keyboardType: keyboardType,
+          inputFormatters: inputFormatters,
           style: const TextStyle(fontSize: 18),
           decoration: InputDecoration(
             contentPadding: const EdgeInsets.symmetric(

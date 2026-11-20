@@ -60,6 +60,8 @@ class Shift(RecordModel):
             models.CheckConstraint(
                 condition=Q(end_km__isnull=True) | Q(end_km__gte=F("start_km")),
                 name="shifts_end_km_gte_start_km",
+                violation_error_code=ErrorCode.END_KM_BELOW_START,
+                violation_error_message="종료 km가 시작 km보다 작습니다.",
             ),
             models.CheckConstraint(
                 condition=Q(ended_at__isnull=True) | Q(ended_at__gte=F("started_at")),
@@ -472,7 +474,10 @@ class CargoEvent(RecordModel):
         self._check_stop_time(errors)
         self._check_order(errors)
         if self.kind == CargoEventKind.PARTIAL_DROPOFF:
-            self._check_partial_lot(errors)
+            if self.cargo.item_type.is_product:
+                self._check_partial_lot(errors)
+            else:
+                self._check_partial_qty(errors)
         if errors:
             raise ValidationError(errors)
 
@@ -502,24 +507,51 @@ class CargoEvent(RecordModel):
                 "인계는 인수보다 뒤에 기록해야 합니다.", code=ErrorCode.DROPOFF_BEFORE_PICKUP
             )
 
+    def _partial_total(self, field):
+        """이 물건의 다른 일부 인계 기록에서 field의 합."""
+        return (
+            CargoEvent.objects.filter(cargo_id=self.cargo_id, kind=CargoEventKind.PARTIAL_DROPOFF)
+            .exclude(pk=self.pk)
+            .aggregate(total=Sum(field))["total"]
+            or 0
+        )
+
+    def _check_partial_qty(self, errors):
+        """제품이 아닌 물건의 일부 인계는 수량으로 센다. 그 합이 물건의 수량을 넘으면 안 된다."""
+        cargo = self.cargo
+        if self.lot_count is not None:
+            errors["lot_count"] = ValidationError(
+                "LOT 수는 제품에만 넣습니다.", code=ErrorCode.PRODUCT_ONLY_FIELD
+            )
+        if self.qty is None:
+            errors["qty"] = ValidationError(
+                "일부 인계는 수량을 넣어야 합니다.", code=ErrorCode.QTY_REQUIRED
+            )
+            return
+        if cargo.qty is None:
+            errors["qty"] = ValidationError(
+                "수량 없이 인수한 물건은 일부 인계할 수 없습니다.",
+                code=ErrorCode.PARTIAL_EXCEEDS_QTY,
+            )
+            return
+        done = self._partial_total("qty")
+        if done + self.qty > cargo.qty:
+            errors["qty"] = ValidationError(
+                f"남은 수량은 {cargo.qty - done}입니다.", code=ErrorCode.PARTIAL_EXCEEDS_QTY
+            )
+
     def _check_partial_lot(self, errors):
         """제품의 일부 인계는 LOT 수가 있어야 하고, 그 합이 물건의 LOT 수를 넘으면 안 된다."""
         cargo = self.cargo
         if self.lot_count is None:
-            if cargo.item_type.is_product:
-                errors["lot_count"] = ValidationError(
-                    "제품의 일부 인계는 LOT 수를 넣어야 합니다.",
-                    code=ErrorCode.LOT_COUNT_REQUIRED,
-                )
+            errors["lot_count"] = ValidationError(
+                "제품의 일부 인계는 LOT 수를 넣어야 합니다.",
+                code=ErrorCode.LOT_COUNT_REQUIRED,
+            )
             return
         if cargo.lot_count is None:
             return
-        done = (
-            CargoEvent.objects.filter(cargo_id=self.cargo_id, kind=CargoEventKind.PARTIAL_DROPOFF)
-            .exclude(pk=self.pk)
-            .aggregate(total=Sum("lot_count"))["total"]
-            or 0
-        )
+        done = self._partial_total("lot_count")
         if done + self.lot_count > cargo.lot_count:
             errors["lot_count"] = ValidationError(
                 f"남은 LOT은 {cargo.lot_count - done}개입니다.",

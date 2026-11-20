@@ -2,6 +2,8 @@
 
 from rest_framework import viewsets
 
+from logbook.queries import find_vehicles_with_status
+
 from .models import Customer, ItemType, Place, Process, Setting, Vehicle
 from .serializers import (
     CustomerSerializer,
@@ -21,10 +23,13 @@ class CustomerViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class VehicleViewSet(viewsets.ReadOnlyModelViewSet):
-    """차량 조회"""
+    """차량 조회. 근무 중인지와 마지막 종료 km를 함께 돌려준다."""
 
     queryset = Vehicle.objects.all()
     serializer_class = VehicleSerializer
+
+    def get_queryset(self):
+        return find_vehicles_with_status()
 
 
 class ItemTypeViewSet(viewsets.ReadOnlyModelViewSet):

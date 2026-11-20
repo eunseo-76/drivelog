@@ -1,0 +1,104 @@
+import 'package:dio/dio.dart';
+import 'package:drivelog/core/api/api_client.dart';
+import 'package:drivelog/core/api/api_error.dart';
+import 'package:drivelog/features/masters/master_models.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+class MastersRepository {
+  MastersRepository(this._dio);
+
+  final Dio _dio;
+
+  /// 목록 API를 받아 모델로 바꾼다.
+  Future<List<T>> _fetchList<T>(
+    String path,
+    T Function(Map<String, dynamic>) fromJson,
+  ) async {
+    try {
+      final response = await _dio.get(path);
+      return (response.data as List)
+          .map((item) => fromJson(item as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
+
+  /// 사용 중인 차량
+  Future<List<Vehicle>> fetchVehicles() async {
+    final vehicles = await _fetchList('vehicles/', Vehicle.fromJson);
+    return vehicles.where((vehicle) => vehicle.active).toList();
+  }
+
+  /// 사용 중인 거래처
+  Future<List<Place>> fetchPlaces() async {
+    final places = await _fetchList('places/', Place.fromJson);
+    return places.where((place) => place.active).toList();
+  }
+
+  /// 사용 중인 고객사
+  Future<List<Customer>> fetchCustomers() async {
+    final customers = await _fetchList('customers/', Customer.fromJson);
+    return customers.where((customer) => customer.active).toList();
+  }
+
+  /// 사용 중인 품목 (sort_order 순)
+  Future<List<ItemType>> fetchItemTypes() async {
+    final itemTypes = await _fetchList('item-types/', ItemType.fromJson);
+    return itemTypes.where((itemType) => itemType.active).toList();
+  }
+
+  /// 사용 중인 공정 (sort_order 순)
+  Future<List<Process>> fetchProcesses() async {
+    final processes = await _fetchList('processes/', Process.fromJson);
+    return processes.where((process) => process.active).toList();
+  }
+
+  /// 설정값 key → value
+  Future<Map<String, String>> fetchSettings() async {
+    try {
+      final response = await _dio.get('settings/');
+      final items = (response.data as List).cast<Map<String, dynamic>>();
+      return {
+        for (final item in items)
+          item['key'] as String: item['value'] as String,
+      };
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
+}
+
+final mastersRepositoryProvider = Provider<MastersRepository>((ref) {
+  return MastersRepository(ref.watch(dioProvider));
+});
+
+final vehiclesProvider = FutureProvider<List<Vehicle>>((ref) {
+  return ref.watch(mastersRepositoryProvider).fetchVehicles();
+});
+
+final settingsProvider = FutureProvider<Map<String, String>>((ref) {
+  return ref.watch(mastersRepositoryProvider).fetchSettings();
+});
+
+final placesProvider = FutureProvider<List<Place>>((ref) {
+  return ref.watch(mastersRepositoryProvider).fetchPlaces();
+});
+
+final customersProvider = FutureProvider<List<Customer>>((ref) {
+  return ref.watch(mastersRepositoryProvider).fetchCustomers();
+});
+
+final itemTypesProvider = FutureProvider<List<ItemType>>((ref) {
+  return ref.watch(mastersRepositoryProvider).fetchItemTypes();
+});
+
+final processesProvider = FutureProvider<List<Process>>((ref) {
+  return ref.watch(mastersRepositoryProvider).fetchProcesses();
+});
+
+/// 거래처 중 is_base인 첫 곳. 없으면 관리자 설정 문제.
+final basePlaceProvider = FutureProvider<Place?>((ref) async {
+  final places = await ref.watch(placesProvider.future);
+  return places.where((place) => place.isBase).firstOrNull;
+});

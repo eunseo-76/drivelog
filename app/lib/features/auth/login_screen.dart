@@ -2,7 +2,7 @@ import 'package:drivelog/core/api/api_error.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/labeled_field.dart';
 import 'package:drivelog/core/widgets/password_field.dart';
-import 'package:drivelog/core/widgets/primary_button.dart';
+import 'package:drivelog/core/widgets/submit_button.dart';
 import 'package:drivelog/features/auth/auth_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -68,10 +68,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final canPop = context.canPop();
     return Scaffold(
+      appBar: canPop ? AppBar() : null,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 64, 24, 28),
+          padding: EdgeInsets.fromLTRB(24, canPop ? 8 : 64, 24, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -93,16 +95,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
               ),
               const Spacer(),
-              if (_error != null) ...[
-                Text(
-                  _error!,
-                  style: const TextStyle(fontSize: 14, color: AppColors.error),
-                ),
-                const SizedBox(height: 12),
-              ],
-              PrimaryButton(
+              SubmitButton(
                 label: _loading ? '로그인 중…' : '로그인',
                 onPressed: _loading ? null : _submit,
+                error: _error,
               ),
             ],
           ),
