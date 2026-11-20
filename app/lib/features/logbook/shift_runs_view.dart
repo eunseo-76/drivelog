@@ -50,14 +50,11 @@ class _RunsList extends ConsumerWidget {
     final shift = logbook.shift;
     final vehicles = ref.watch(vehiclesProvider).value ?? const <Vehicle>[];
     final vehicle = vehicles.where((v) => v.id == shift.vehicleId).firstOrNull;
-    final settings = ref.watch(settingsProvider).value;
-    final gapNotice = int.tryParse(settings?['run_gap_notice_minutes'] ?? '');
     final summary = ShiftSummary.count(
       runs: logbook.runs,
       stops: logbook.stops,
       cargos: logbook.cargos,
     );
-    final runs = buildRuns(logbook);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
@@ -74,22 +71,46 @@ class _RunsList extends ConsumerWidget {
         const SizedBox(height: 12),
         StatRow(items: summary.stats),
         const SizedBox(height: 8),
-        if (runs.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 32),
-            child: Center(
-              child: Text(
-                '아직 회차가 없습니다.',
-                style: TextStyle(color: AppColors.textMuted),
-              ),
-            ),
+        RunCards(
+          logbook: logbook,
+          onTap: (view) =>
+              context.push('/logbook/${shift.id}/runs/${view.run.id}'),
+        ),
+      ],
+    );
+  }
+}
+
+/// 회차 카드들. 다음 회차까지 오래 비면 간격 줄, 아니면 구분선.
+class RunCards extends ConsumerWidget {
+  const RunCards({super.key, required this.logbook, required this.onTap});
+
+  final ShiftLogbook logbook;
+  final void Function(RunView view) onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider).value;
+    final gapNotice = int.tryParse(settings?['run_gap_notice_minutes'] ?? '');
+    final runs = buildRuns(logbook);
+    if (runs.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 32),
+        child: Center(
+          child: Text(
+            '아직 회차가 없습니다.',
+            style: TextStyle(color: AppColors.textMuted),
           ),
+        ),
+      );
+    }
+    return Column(
+      children: [
         for (final view in runs) ...[
           RunCard(
             key: ValueKey(view.run.id),
             view: view,
-            onTap: () =>
-                context.push('/logbook/${shift.id}/runs/${view.run.id}'),
+            onTap: () => onTap(view),
           ),
           if (_gapMinutes(view) case final gap?
               when gapNotice != null && gap >= gapNotice)
