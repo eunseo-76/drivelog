@@ -1,12 +1,14 @@
 """운행 기록을 찾아주는 함수 모음. 데이터 바꾸지 않는다."""
 
 from dataclasses import dataclass
+from datetime import date, datetime
 
-from django.db.models import Count, Exists, OuterRef, Prefetch, QuerySet, Subquery
+from django.db.models import Count, Exists, OuterRef, Prefetch, QuerySet, Subquery, Sum
 from django.db.models.functions import Coalesce
 
 from logbook.models import Cargo, CargoEvent, CargoEventKind, Run, Shift, Stop
 from logbook.permissions import can_view_all_logbook
+from logbook.services import period_of, previous_period
 from masters.models import Vehicle
 
 
@@ -124,3 +126,110 @@ def find_vehicles_with_status():
         in_use=Exists(shifts.filter(ended_at__isnull=True)),
         last_end_km=Subquery(last_ended.values("end_km")[:1]),
     )
+
+
+@dataclass(frozen=True)
+class PeriodTotal:
+    """한 구간(근무 날짜 + 주간/야간)의 합계."""
+
+    work_date: date
+    shift_type: str
+    run_count: int
+    cargo_event_count: int
+    product_lots: int
+
+
+@dataclass(frozen=True)
+class VehicleStatus:
+    """차 한 대의 지금 상태. 근무 중이 아니면 shift는 None이고 last_shift가 있다."""
+
+    vehicle: Vehicle
+    shift: Shift | None
+    run_count: int
+    last_stop: Stop | None
+    last_recorded_at: datetime | None
+    loaded: QuerySet[Cargo]
+    last_shift: Shift | None
+
+
+@dataclass(frozen=True)
+class Status:
+    """현황 화면(설계서 13)이 한 번에 받는 것."""
+
+    as_of: datetime
+    period: PeriodTotal
+    previous: PeriodTotal
+    vehicles: list[VehicleStatus]
+
+
+def find_status(now):
+    """지금 구간과 바로 앞 구간의 합계, 사용 중인 차량마다의 상태."""
+    work_date, shift_type = period_of(now)
+    return Status(
+        as_of=now,
+        period=find_period_total(work_date, shift_type),
+        previous=find_period_total(*previous_period(work_date, shift_type)),
+        vehicles=[
+            find_vehicle_status(vehicle)
+            for vehicle in Vehicle.objects.filter(active=True).order_by("name")
+        ],
+    )
+
+
+def find_period_total(work_date, shift_type):
+    """그 구간 근무들의 회차 수, 인수·인계 수, 인수한 제품 LOT 합."""
+    shifts = Shift.objects.filter(work_date=work_date, shift_type=shift_type)
+    pickups_here = CargoEvent.objects.filter(
+        cargo=OuterRef("pk"), kind=CargoEventKind.PICKUP, stop__shift__in=shifts
+    )
+    lots = Cargo.objects.filter(Exists(pickups_here), item_type__is_product=True).aggregate(
+        total=Sum("lot_count")
+    )["total"]
+    return PeriodTotal(
+        work_date=work_date,
+        shift_type=shift_type,
+        run_count=Run.objects.filter(shift__in=shifts).count(),
+        cargo_event_count=CargoEvent.objects.filter(stop__shift__in=shifts).count(),
+        product_lots=lots or 0,
+    )
+
+
+def find_vehicle_status(vehicle):
+    """차의 진행 중인 근무, 마지막 정차, 실린 물건. 근무가 없으면 마지막 근무."""
+    shifts = Shift.objects.filter(vehicle=vehicle).select_related("driver")
+    shift = shifts.filter(ended_at__isnull=True).first()
+    loaded = with_events(find_loaded_cargos(vehicle))
+    if shift is None:
+        return VehicleStatus(
+            vehicle=vehicle,
+            shift=None,
+            run_count=0,
+            last_stop=None,
+            last_recorded_at=None,
+            loaded=loaded,
+            last_shift=shifts.order_by("-started_at").first(),
+        )
+    last_stop = Stop.objects.filter(shift=shift).order_by("-arrived_at").first()
+    return VehicleStatus(
+        vehicle=vehicle,
+        shift=shift,
+        run_count=Run.objects.filter(shift=shift).count(),
+        last_stop=last_stop,
+        last_recorded_at=_last_recorded_at(shift, last_stop),
+        loaded=loaded,
+        last_shift=None,
+    )
+
+
+def _last_recorded_at(shift, last_stop):
+    """근무에서 마지막으로 기록된 시각: 시작, 도착·출발, 인수·인계 중 가장 늦은 것."""
+    last_event = (
+        CargoEvent.objects.filter(stop__shift=shift)
+        .order_by("-recorded_at")
+        .values_list("recorded_at", flat=True)
+        .first()
+    )
+    times = [shift.started_at, last_event]
+    if last_stop is not None:
+        times += [last_stop.arrived_at, last_stop.departed_at]
+    return max(t for t in times if t is not None)

@@ -2,6 +2,7 @@
 
 from rest_framework import serializers
 
+from accounts.serializers import display_name
 from logbook.queries import ALL_DRIVERS
 from masters.models import Customer, ItemType, Place, Process, Vehicle
 
@@ -296,3 +297,54 @@ class VersionInput(serializers.Serializer):
     """삭제 요청 주소의 ?version. 앱이 본 verion."""
 
     version = serializers.IntegerField()
+
+
+class StatusShiftSerializer(ShiftSerializer):
+    """현황의 근무. 뷰어는 사용자 목록을 못 보므로 기사 이름을 함께 준다."""
+
+    driver_name = serializers.SerializerMethodField()
+
+    class Meta(ShiftSerializer.Meta):
+        fields = [*ShiftSerializer.Meta.fields, "driver_name"]
+
+    def get_driver_name(self, shift):
+        return display_name(shift.driver)
+
+
+class StatusStopSerializer(serializers.ModelSerializer):
+    """현황의 마지막 정차: 어디에, 언제 도착·출발."""
+
+    class Meta:
+        model = Stop
+        fields = ["place", "arrived_at", "departed_at"]
+
+
+class PeriodTotalSerializer(serializers.Serializer):
+    """한 구간의 합계."""
+
+    work_date = serializers.DateField()
+    shift_type = serializers.CharField()
+    run_count = serializers.IntegerField()
+    cargo_event_count = serializers.IntegerField()
+    product_lots = serializers.IntegerField()
+
+
+class VehicleStatusSerializer(serializers.Serializer):
+    """차 한 대의 지금 상태."""
+
+    vehicle = serializers.UUIDField(source="vehicle.pk")
+    shift = StatusShiftSerializer(allow_null=True)
+    run_count = serializers.IntegerField()
+    last_stop = StatusStopSerializer(allow_null=True)
+    last_recorded_at = serializers.DateTimeField(allow_null=True)
+    loaded = CargoSerializer(many=True)
+    last_shift = StatusShiftSerializer(allow_null=True)
+
+
+class StatusSerializer(serializers.Serializer):
+    """현황 화면(설계서 13) 응답."""
+
+    as_of = serializers.DateTimeField()
+    period = PeriodTotalSerializer()
+    previous = PeriodTotalSerializer()
+    vehicles = VehicleStatusSerializer(many=True)

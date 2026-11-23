@@ -33,6 +33,24 @@ def shift_type_for(started_at):
     return ShiftType.DAY if day_start <= local < night_start else ShiftType.NIGHT
 
 
+def period_of(at):
+    """at이 속한 구간 (근무 날짜, 주간/야간). 야간은 시작한 날로 센다(자정 넘으면 전날)."""
+    shift_type = shift_type_for(at)
+    local = timezone.localtime(at)
+    day_start = time.fromisoformat(get_setting(SettingKey.DAY_SHIFT_START))
+    work_date = local.date()
+    if shift_type == ShiftType.NIGHT and local.time() < day_start:
+        work_date -= timedelta(days=1)
+    return work_date, shift_type
+
+
+def previous_period(work_date, shift_type):
+    """바로 앞 구간. 야간의 앞은 같은 날 주간, 주간의 앞은 전날 야간."""
+    if shift_type == ShiftType.NIGHT:
+        return work_date, ShiftType.DAY
+    return work_date - timedelta(days=1), ShiftType.NIGHT
+
+
 @transaction.atomic
 def start_shift(*, user, id, vehicle, started_at, start_km):
     """근무를 시작한다. 근무 구분과 근무 날짜는 서버가 정한다."""

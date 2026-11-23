@@ -23,9 +23,15 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--days", type=int, default=5, help="며칠 치를 만들지 (기본 5)")
+        parser.add_argument(
+            "--open",
+            dest="open_shifts",
+            action="store_true",
+            help="차마다 지금 진행 중인 근무도 하나씩 만든다",
+        )
 
     @transaction.atomic
-    def handle(self, *args, days, **options):
+    def handle(self, *args, days, open_shifts, **options):
         if not settings.DEBUG:
             raise CommandError("DEBUG가 꺼진 서버에서는 실행할 수 없습니다.")
         if Shift.objects.exists():
@@ -55,6 +61,10 @@ class Command(BaseCommand):
                         driver, vehicle, started_at, started_at + timedelta(hours=hours)
                     )
                     count += 1
+        if open_shifts:
+            for driver, vehicle in zip(drivers, vehicles, strict=True):
+                seeder.make_open_shift(driver, vehicle, timezone.now())
+                count += 1
         self.stdout.write(self.style.SUCCESS(f"근무 {count}개를 만들었습니다."))
 
 
@@ -93,6 +103,40 @@ class _Seeder:
         end_km = start_km + self.rng.randint(30, 90)
         services.end_shift(shift=shift, ended_at=now + timedelta(minutes=5), end_km=end_km)
         self.km[vehicle.pk] = end_km
+
+    def make_open_shift(self, driver, vehicle, now):
+        """지금 진행 중인 근무. 몇 회차를 돈 뒤 거래처에서 물건을 싣고 머물거나 막 출발한 상태."""
+        last_end = (
+            Shift.objects.filter(vehicle=vehicle, ended_at__isnull=False)
+            .order_by("-ended_at")
+            .values_list("ended_at", flat=True)
+            .first()
+        )
+        started_at = now - timedelta(minutes=300)
+        if last_end is not None:
+            started_at = max(started_at, last_end + timedelta(minutes=10))
+        start_km = self.km.get(vehicle.pk, START_KM)
+        shift, _ = services.start_shift(
+            user=driver, id=uuid.uuid4(), vehicle=vehicle, started_at=started_at, start_km=start_km
+        )
+        t = started_at + timedelta(minutes=3)
+        stop = self._arrive(driver, shift, self.base, t)
+        # 회차 하나가 최대 150분쯤이라, 끝이 지금보다 앞서도록 여유를 둔다.
+        while t < now - timedelta(minutes=200):
+            t, stop = self._run(driver, shift, stop, t + timedelta(minutes=5))
+        t = max(t + timedelta(minutes=2), now - timedelta(minutes=30))
+        services.depart(user=driver, stop=stop, departed_at=t, depart_source=DepartSource.BUTTON)
+        place = self.rng.choice(self.places)
+        stop = self._arrive(driver, shift, place, t + timedelta(minutes=10))
+        for minute in (12, 13):
+            self._pick_up(driver, stop, place, t + timedelta(minutes=minute))
+        if self.rng.random() < 0.5:
+            services.depart(
+                user=driver,
+                stop=stop,
+                departed_at=t + timedelta(minutes=20),
+                depart_source=DepartSource.BUTTON,
+            )
 
     def _run(self, driver, shift, base_stop, now):
         """기지에서 출발해 거래처 1~3곳을 돌고 기지로 돌아온다. (도착 시각, 기지 정차)"""

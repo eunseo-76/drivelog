@@ -10,6 +10,7 @@ import 'package:drivelog/features/logbook/shift_runs_screen.dart';
 import 'package:drivelog/features/manage/coming_soon_screen.dart';
 import 'package:drivelog/features/manage/manage_settings_screen.dart';
 import 'package:drivelog/features/manage/owner_runs_screen.dart';
+import 'package:drivelog/features/manage/status_screen.dart';
 import 'package:drivelog/features/settings/settings_screen.dart';
 import 'package:drivelog/features/shift/shift_end_screen.dart';
 import 'package:drivelog/features/shift/shift_home_screen.dart';
@@ -61,12 +62,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/status',
-                builder: (context, state) =>
-                    // 현황(13)을 만들기 전까지 임시로 회차 목록(35)에 가는 길
-                    const ComingSoonScreen(
-                      title: '현황',
-                      links: {'회차 목록 보기': '/manage/logbook'},
-                    ),
+                builder: (context, state) => const StatusScreen(),
               ),
             ],
           ),

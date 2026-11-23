@@ -135,7 +135,7 @@ class _Header extends StatelessWidget {
           _Filters(filter: filter, shift: shift),
           if (stats case final stats?) ...[
             const SizedBox(height: 10),
-            StatRow(items: stats, compact: true),
+            StatRow(items: stats, size: StatSize.small),
           ],
         ],
       ),
@@ -167,7 +167,7 @@ class _ShiftPager extends ConsumerWidget {
           children: [
             Text(
               '${DateFormat('yyyy년 M월 d일').format(shift.workDate)} '
-              '${shift.shiftType == 'day' ? '주간' : '야간'}',
+              '${shiftTypeLabel(shift.shiftType)}',
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
             ),
             Text(

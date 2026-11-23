@@ -11,6 +11,9 @@ abstract final class AppColors {
   /// 보조 글자
   static const textSecondary = Color(0xff666666);
 
+  /// textPrimary보다 연하고 textSecondary보다 진한 글자: 현황의 지난 근무 줄, 근무 없는 차 이름
+  static const textBody = Color(0xff444444);
+
   // primary 위의 글자, 아이콘
   static const textOnPrimary = Color(0xffffffff);
 
