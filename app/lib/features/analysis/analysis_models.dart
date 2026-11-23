@@ -144,3 +144,45 @@ class DriverRow {
     );
   }
 }
+
+/// 차 한 대를 기사 한 명이 몬 km.
+typedef DriverKm = ({String driverId, String driverName, int km});
+
+/// 차 한 대의 숫자. km는 끝난 근무의 계기판 km, 근무·회차는 진행 중인 근무도.
+class VehicleRow {
+  const VehicleRow({
+    required this.vehicleName,
+    required this.km,
+    required this.shiftCount,
+    required this.workDays,
+    required this.runCount,
+    required this.drivers,
+  });
+
+  final String vehicleName;
+  final int km;
+  final int shiftCount;
+  final int workDays;
+  final int runCount;
+  final List<DriverKm> drivers;
+
+  factory VehicleRow.fromJson(Map<String, dynamic> json) => VehicleRow(
+    vehicleName: (json['vehicle'] as Map<String, dynamic>)['name'] as String,
+    km: json['km'] as int,
+    shiftCount: json['shift_count'] as int,
+    workDays: json['work_days'] as int,
+    runCount: json['run_count'] as int,
+    drivers: [
+      for (final item in json['drivers'] as List)
+        if (item case {
+          'driver': final Map<String, dynamic> driver,
+          'km': final int km,
+        })
+          (
+            driverId: driver['id'] as String,
+            driverName: driver['name'] as String,
+            km: km,
+          ),
+    ],
+  );
+}

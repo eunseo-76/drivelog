@@ -49,6 +49,9 @@ abstract final class AppColors {
   static const timeStay = (bg: Color(0xffc9c6bc), text: Color(0xff1a1a1a));
   static const timeBaseWait = (bg: Color(0xffefeeea), text: Color(0xff1a1a1a));
 
+  /// 여러 사람을 나눈 막대의 칸 색 차례: 검정 → 회색 → 연회색. 분석 · 차량의 기사별 km.
+  static const barShades = [timeDrive, timeEmpty, timeStay, timeBaseWait];
+
   /// 고객사 색 (칩 바탕, 칩 글자, 분석 막대). 서버 Customer.color 값과 짝.
   static const customerRed = (
     bg: Color(0xfffcebeb),

@@ -2,6 +2,7 @@ import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/features/analysis/analysis_header.dart';
 import 'package:drivelog/features/analysis/customer_tab.dart';
 import 'package:drivelog/features/analysis/driver_tab.dart';
+import 'package:drivelog/features/analysis/vehicle_tab.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,7 +13,7 @@ typedef _Tab = ({String label, Widget body});
 const _customers = (label: '고객사', body: CustomerTab());
 const _patterns = (label: '운행 패턴', body: _NotYet());
 const _drivers = (label: '기사', body: DriverTab());
-const _vehicles = (label: '차량', body: _NotYet());
+const _vehicles = (label: '차량', body: VehicleTab());
 
 /// 분석(설계서 14~17). 위쪽 기간·차량·탭은 고정, 탭 내용만 스크롤. 뷰어는 기사 탭이 없다.
 class AnalysisScreen extends ConsumerStatefulWidget {

@@ -1,25 +1,23 @@
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
-/// 막대 한 칸: 이름, 분, 색, 빗금 여부.
-typedef TimePart = ({
-  String label,
-  int minutes,
-  ({Color bg, Color text}) colors,
-  bool hatched,
-});
+/// 막대 칸 색: 바탕, 글자.
+typedef BarColors = ({Color bg, Color text});
 
-/// 근무 시간을 나눈 가로 막대(설계서 16). 칸 너비는 분에 비례, 0분인 칸은 뺀다.
-class TimeBreakdownBar extends StatelessWidget {
-  const TimeBreakdownBar({super.key, required this.parts});
+/// 막대 한 칸: 이름, 값, 색, 빗금 여부.
+typedef BarPart = ({String label, int value, BarColors colors, bool hatched});
 
-  final List<TimePart> parts;
+/// 값에 비례해 나눈 가로 막대(설계서 16, 17). 0인 칸은 뺀다.
+class StackedBar extends StatelessWidget {
+  const StackedBar({super.key, required this.parts});
+
+  final List<BarPart> parts;
 
   @override
   Widget build(BuildContext context) {
     final shown = [
       for (final p in parts)
-        if (p.minutes > 0) p,
+        if (p.value > 0) p,
     ];
     return ClipRRect(
       borderRadius: BorderRadius.circular(6),
@@ -30,7 +28,7 @@ class TimeBreakdownBar extends StatelessWidget {
             for (final (index, part) in shown.indexed) ...[
               if (index > 0) const SizedBox(width: 2),
               Expanded(
-                flex: part.minutes,
+                flex: part.value,
                 child: _Part(part: part),
               ),
             ],
@@ -44,7 +42,7 @@ class TimeBreakdownBar extends StatelessWidget {
 class _Part extends StatelessWidget {
   const _Part({required this.part});
 
-  final TimePart part;
+  final BarPart part;
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +67,7 @@ class _Part extends StatelessWidget {
   }
 }
 
-/// 공차 칸: 회색 바탕 + 흰 빗금(135°, 3px 간격).
+/// 빗금 칸: 공차 회색 바탕 + 흰 빗금(135°, 3px 간격).
 class _HatchPainter extends CustomPainter {
   const _HatchPainter();
 
@@ -92,4 +90,43 @@ class _HatchPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_HatchPainter oldDelegate) => false;
+}
+
+/// 막대 아래 범례: "● 김기사 303km" 여러 개.
+class BarLegend extends StatelessWidget {
+  const BarLegend({super.key, required this.items});
+
+  final List<({String text, Color color})> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 12,
+      runSpacing: 4,
+      children: [
+        for (final item in items)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: item.color,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                item.text,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
 }
