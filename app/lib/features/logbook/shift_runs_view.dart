@@ -62,7 +62,7 @@ class _RunsList extends ConsumerWidget {
         Text(
           [
             '${DateFormat('yyyy년 M월 d일').format(shift.workDate)} '
-                '${shift.shiftType == 'day' ? '주간' : '야간'}',
+                '${shiftTypeLabel(shift.shiftType)}',
             if (vehicle != null) '${vehicle.modelName} ${vehicle.name}',
             '${formatTime(shift.startedAt)} 시작',
           ].join(' · '),

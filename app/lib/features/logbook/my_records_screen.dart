@@ -1,3 +1,4 @@
+import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/features/logbook/logbook_models.dart';
 import 'package:drivelog/features/logbook/logbook_repository.dart';
@@ -161,7 +162,7 @@ class _ShiftRow extends ConsumerWidget {
     final date = shift.workDate;
     final title = [
       '${date.month}/${date.day} (${_weekdays[date.weekday - 1]}) '
-          '${shift.shiftType == 'day' ? '주간' : '야간'}',
+          '${shiftTypeLabel(shift.shiftType)}',
       if (vehicle != null) '${vehicle.modelName} ${vehicle.name}',
     ].join(' · ');
     final detail = shift.endedAt == null

@@ -13,3 +13,6 @@ int minutesBetween(DateTime from, DateTime to) {
       DateTime(t.year, t.month, t.day, t.hour, t.minute);
   return floor(to.toLocal()).difference(floor(from.toLocal())).inMinutes;
 }
+
+/// 근무 구분 이름. day → 주간, night → 야간.
+String shiftTypeLabel(String shiftType) => shiftType == 'day' ? '주간' : '야간';

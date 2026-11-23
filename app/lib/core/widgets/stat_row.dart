@@ -4,21 +4,44 @@ import 'package:flutter/material.dart';
 /// 숫자 칸 하나: 큰 숫자 + 작은 이름.
 typedef StatItem = ({String value, String label});
 
-/// 회색 숫자 칸을 한 줄로 나란히. compact는 대표 회차 목록(35)의 작은 칸.
+/// 숫자 칸 크기. large: 기사 화면, medium: 현황(13), small: 대표 회차 목록(35).
+enum StatSize {
+  large(gap: 8, radius: 12, padding: 12, value: 24, label: 12, spacing: 2),
+  medium(gap: 6, radius: 8, padding: 8, value: 18, label: 11, spacing: 0),
+  small(gap: 6, radius: 8, padding: 6, value: 16, label: 11, spacing: 0);
+
+  const StatSize({
+    required this.gap,
+    required this.radius,
+    required this.padding,
+    required this.value,
+    required this.label,
+    required this.spacing,
+  });
+
+  final double gap;
+  final double radius;
+  final double padding;
+  final double value;
+  final double label;
+  final double spacing;
+}
+
+/// 회색 숫자 칸을 한 줄로 나란히. 예: 3 회차 · 5건 인수
 class StatRow extends StatelessWidget {
-  const StatRow({super.key, required this.items, this.compact = false});
+  const StatRow({super.key, required this.items, this.size = StatSize.large});
 
   final List<StatItem> items;
-  final bool compact;
+  final StatSize size;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
         for (final (index, item) in items.indexed) ...[
-          if (index > 0) SizedBox(width: compact ? 6 : 8),
+          if (index > 0) SizedBox(width: size.gap),
           Expanded(
-            child: _StatCell(item: item, compact: compact),
+            child: _StatCell(item: item, size: size),
           ),
         ],
       ],
@@ -27,34 +50,34 @@ class StatRow extends StatelessWidget {
 }
 
 class _StatCell extends StatelessWidget {
-  const _StatCell({required this.item, required this.compact});
+  const _StatCell({required this.item, required this.size});
 
   final StatItem item;
-  final bool compact;
+  final StatSize size;
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.fill,
-        borderRadius: BorderRadius.circular(compact ? 8 : 12),
+        borderRadius: BorderRadius.circular(size.radius),
       ),
       child: Padding(
-        padding: EdgeInsets.symmetric(vertical: compact ? 6 : 12),
+        padding: EdgeInsets.symmetric(vertical: size.padding),
         child: Column(
           children: [
             Text(
               item.value,
               style: TextStyle(
-                fontSize: compact ? 16 : 24,
+                fontSize: size.value,
                 fontWeight: FontWeight.w700,
               ),
             ),
-            if (!compact) const SizedBox(height: 2),
+            if (size.spacing > 0) SizedBox(height: size.spacing),
             Text(
               item.label,
               style: TextStyle(
-                fontSize: compact ? 11 : 12,
+                fontSize: size.label,
                 color: AppColors.textSecondary,
               ),
             ),
