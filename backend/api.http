@@ -59,6 +59,10 @@ Authorization: Token {{login.response.body.token}}
 GET {{host}}/users/?group=driver
 Authorization: Token {{login.response.body.token}}
 
+### 2-8. 현황: 지금 구간·지난 구간 합계, 차량별 상태 (대표·뷰어, 기사는 403)
+GET {{host}}/status/
+Authorization: Token {{login.response.body.token}}
+
 ### 3. 도착: 기지
 # @name stopBase
 POST {{host}}/stops/

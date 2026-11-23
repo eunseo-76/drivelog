@@ -4,7 +4,14 @@ from knox.views import LogoutAllView, LogoutView
 from rest_framework.routers import DefaultRouter
 
 from accounts.views import LoginView, UserViewSet
-from logbook.views import CargoEventViewSet, CargoViewSet, RunViewSet, ShiftViewSet, StopViewSet
+from logbook.views import (
+    CargoEventViewSet,
+    CargoViewSet,
+    RunViewSet,
+    ShiftViewSet,
+    StatusView,
+    StopViewSet,
+)
 from masters.views import (
     CustomerViewSet,
     ItemTypeViewSet,
@@ -33,5 +40,6 @@ urlpatterns = [
     path("api/v1/auth/login/", LoginView.as_view()),
     path("api/v1/auth/logout/", LogoutView.as_view()),
     path("api/v1/auth/logout-all/", LogoutAllView.as_view()),
+    path("api/v1/status/", StatusView.as_view()),
     path("api/v1/", include(router.urls)),
 ]

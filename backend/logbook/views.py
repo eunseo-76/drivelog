@@ -1,12 +1,15 @@
 """운행 기록 API."""
 
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
+from core.permissions import require_permission
 from logbook import queries
 from masters.models import Vehicle
 
@@ -26,6 +29,7 @@ from .serializers import (
     ShiftListSerializer,
     ShiftSerializer,
     ShiftStartInput,
+    StatusSerializer,
     StopArriveInput,
     StopDepartInput,
     StopEditInput,
@@ -263,3 +267,12 @@ class CargoEventViewSet(viewsets.GenericViewSet):
         version = _validated_query(VersionInput, request)["version"]
         services.delete_drop_off(user=request.user, event=self.get_object(), version=version)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class StatusView(APIView):
+    """현황(설계서 13). 지금 구간·지난 구간 합계와 차량마다의 상태."""
+
+    permission_classes = [require_permission("logbook.view_status")]
+
+    def get(self, request):
+        return Response(StatusSerializer(queries.find_status(timezone.now())).data)
