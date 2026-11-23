@@ -12,6 +12,7 @@ from logbook.analysis import (
     find_driver_detail,
     find_time_breakdown,
     find_vehicle_analysis,
+    find_vehicle_detail,
 )
 from logbook.models import (
     ArriveSource,
@@ -269,7 +270,11 @@ def test_뷰어는_차량_분석을_본다(viewer, october_shift):
     row = response.json()["vehicles"][0]
     assert (row["vehicle"]["name"], row["km"]) == ("1호", 100)
     assert row["drivers"] == [
-        {"driver": {"id": str(october_shift.driver_id), "name": "김기사"}, "km": 100}
+        {
+            "driver": {"id": str(october_shift.driver_id), "name": "김기사"},
+            "km": 100,
+            "shift_count": 1,
+        }
     ]
 
 
@@ -371,3 +376,35 @@ def test_대표는_기사_상세를_보고_뷰어는_못_본다(owner, viewer, o
     assert body["daily"] == [
         {"date": "2026-10-15", "run_count": 1, "cargo_event_count": 6, "km": 100}
     ]
+
+
+@pytest.mark.django_db
+def test_차량_상세_기사별_근무와_운행기록부(october_shift, make_shift, django_user_model, vehicle):
+    other = django_user_model.objects.create_user(username="박기사", password="test")
+    make_shift(at(8, day=16), at(18, day=16), driver=other, start_km=1100, end_km=1350)
+    make_shift(at(19, day=20), start_km=1350)
+
+    detail = find_vehicle_detail(OCTOBER, vehicle)
+
+    assert (detail.km, detail.shift_count, detail.work_days, detail.run_count) == (350, 3, 3, 1)
+    assert [(d.driver.username, d.shift_count, d.km) for d in detail.drivers] == [
+        ("박기사", 1, 250),
+        ("김기사", 2, 100),
+    ]
+    assert detail.work_seconds == 20 * 3600
+    assert [s.work_date.day for s in detail.shifts] == [20, 16, 15]
+    assert detail.daily_km[date(2026, 10, 16)] == 250
+
+
+@pytest.mark.django_db
+def test_뷰어는_차량_상세를_본다(viewer, october_shift, vehicle):
+    url = f"/api/v1/analysis/vehicles/{vehicle.pk}/?start=2026-10-01&end=2026-10-31"
+    response = _client(viewer).get(url)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["km"], body["work_minutes"], body["drive_minutes"]) == (100, 600, 30)
+    [line] = body["logbook"]
+    assert (line["start_km"], line["end_km"], line["km"]) == (1000, 1100, 100)
+    assert line["driver"]["name"] == "김기사"
+    assert body["daily"] == [{"date": "2026-10-15", "km": 100}]

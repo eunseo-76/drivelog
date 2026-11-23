@@ -16,6 +16,7 @@ from logbook.views import (
     StatusView,
     StopViewSet,
     VehicleAnalysisView,
+    VehicleDetailView,
 )
 from masters.views import (
     CustomerViewSet,
@@ -51,5 +52,6 @@ urlpatterns = [
     path("api/v1/analysis/drivers/", DriverAnalysisView.as_view()),
     path("api/v1/analysis/drivers/<uuid:pk>/", DriverDetailView.as_view()),
     path("api/v1/analysis/vehicles/", VehicleAnalysisView.as_view()),
+    path("api/v1/analysis/vehicles/<uuid:pk>/", VehicleDetailView.as_view()),
     path("api/v1/", include(router.urls)),
 ]

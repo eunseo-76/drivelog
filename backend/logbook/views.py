@@ -40,6 +40,7 @@ from .serializers import (
     StopDepartInput,
     StopEditInput,
     StopSerializer,
+    VehicleDetailSerializer,
     VehicleRowSerializer,
     VersionInput,
 )
@@ -343,3 +344,14 @@ class DriverDetailView(APIView):
         driver = get_object_or_404(get_user_model(), pk=pk)
         detail = analysis.find_driver_detail(_analysis_filter(request), driver)
         return Response(DriverDetailSerializer(detail).data)
+
+
+class VehicleDetailView(APIView):
+    """분석 · 차량 상세(설계서 22). 사용 중지된 차량도 본다."""
+
+    permission_classes = [require_permission("logbook.view_analysis")]
+
+    def get(self, request, pk):
+        vehicle = get_object_or_404(Vehicle, pk=pk)
+        detail = analysis.find_vehicle_detail(_analysis_filter(request), vehicle)
+        return Response(VehicleDetailSerializer(detail).data)

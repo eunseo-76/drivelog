@@ -267,10 +267,11 @@ def _is_loaded(windows, at):
 
 @dataclass
 class DriverKm:
-    """차 한 대를 기사 한 명이 몬 km."""
+    """차 한 대를 기사 한 명이 몬 근무 수와 km."""
 
     driver: object
     km: int = 0
+    shift_count: int = 0
 
 
 @dataclass
@@ -301,6 +302,7 @@ def find_vehicle_analysis(f):
         driver_km = by_driver.setdefault(shift.vehicle_id, {}).setdefault(
             shift.driver_id, DriverKm(driver=shift.driver)
         )
+        driver_km.shift_count += 1
         if shift.ended_at is not None and shift.end_km is not None:
             km = shift.end_km - shift.start_km
             row.km += km
@@ -531,4 +533,46 @@ def find_driver_detail(f, driver):
     detail.work_days = len(detail.daily)
     detail.run_count = sum(d.run_count for d in detail.daily.values())
     detail.cargo_event_count = sum(d.cargo_event_count for d in detail.daily.values())
+    return detail
+
+
+@dataclass
+class VehicleDetail(VehicleRow):
+    """차량 상세(설계서 22): 차량 탭 숫자 + 근무 시간과 나눔, 날짜별 km, 운행기록부(최근 순)."""
+
+    work_seconds: float = 0
+    time: TimeBreakdown = field(default_factory=TimeBreakdown)
+    daily_km: dict = field(default_factory=dict)
+    shifts: list[Shift] = field(default_factory=list)
+
+
+def find_vehicle_detail(f, vehicle):
+    """한 차량의 계기판 km, 기사별 근무·km, 근무 시간과 나눔, 날짜별 km, 운행기록부."""
+    shifts = list(
+        find_period_shifts(f)
+        .filter(vehicle=vehicle)
+        .select_related("driver")
+        .order_by("-started_at")
+    )
+    detail = VehicleDetail(
+        vehicle=vehicle,
+        run_count=Run.objects.filter(shift__in=shifts).count(),
+        shifts=shifts,
+    )
+    drivers = {}
+    days = set()
+    for shift in shifts:
+        detail.shift_count += 1
+        days.add(shift.work_date)
+        driver_km = drivers.setdefault(shift.driver_id, DriverKm(driver=shift.driver))
+        driver_km.shift_count += 1
+        km = _odometer_km(shift) or 0
+        detail.km += km
+        driver_km.km += km
+        detail.daily_km[shift.work_date] = detail.daily_km.get(shift.work_date, 0) + km
+        if shift.ended_at is not None:
+            detail.work_seconds += (shift.ended_at - shift.started_at).total_seconds()
+            detail.time.add(find_time_breakdown(shift))
+    detail.work_days = len(days)
+    detail.drivers = sorted(drivers.values(), key=lambda d: d.km, reverse=True)
     return detail

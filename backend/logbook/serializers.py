@@ -450,6 +450,7 @@ class DriverKmSerializer(serializers.Serializer):
 
     driver = UserSummarySerializer()
     km = serializers.IntegerField()
+    shift_count = serializers.IntegerField()
 
 
 class VehicleRowSerializer(serializers.Serializer):
@@ -574,3 +575,49 @@ class DriverDetailSerializer(DriverRowSerializer):
             }
             for day, counts in sorted(detail.daily.items())
         ]
+
+
+class OdometerLineSerializer(serializers.ModelSerializer):
+    """운행기록부 한 줄: 근무 하나의 계기판 km. 진행 중이면 end_km·km는 null."""
+
+    driver = UserSummarySerializer()
+    km = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Shift
+        fields = ["id", "work_date", "shift_type", "driver", "start_km", "end_km", "km"]
+
+    def get_km(self, shift):
+        if shift.ended_at is None or shift.end_km is None:
+            return None
+        return shift.end_km - shift.start_km
+
+
+class VehicleDetailSerializer(VehicleRowSerializer):
+    """차량 상세(설계서 22) 응답. 시간은 분, km는 끝난 근무의 계기판 km."""
+
+    work_minutes = serializers.SerializerMethodField()
+    drive_minutes = serializers.SerializerMethodField()
+    empty_minutes = serializers.SerializerMethodField()
+    stay_minutes = serializers.SerializerMethodField()
+    base_wait_minutes = serializers.SerializerMethodField()
+    daily = serializers.SerializerMethodField()
+    logbook = OdometerLineSerializer(source="shifts", many=True)
+
+    def get_work_minutes(self, detail):
+        return _minutes(detail.work_seconds)
+
+    def get_drive_minutes(self, detail):
+        return _minutes(detail.time.drive)
+
+    def get_empty_minutes(self, detail):
+        return _minutes(detail.time.empty)
+
+    def get_stay_minutes(self, detail):
+        return _minutes(detail.time.stay)
+
+    def get_base_wait_minutes(self, detail):
+        return _minutes(detail.time.base_wait)
+
+    def get_daily(self, detail):
+        return [{"date": day, "km": km} for day, km in sorted(detail.daily_km.items())]
