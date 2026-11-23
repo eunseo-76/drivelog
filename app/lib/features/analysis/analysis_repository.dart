@@ -92,6 +92,22 @@ class AnalysisRepository {
     }
   }
 
+  /// 차량 상세: 계기판 km, 기사별, 근무 시간과 나눔, 날짜별 km, 운행기록부.
+  Future<VehicleDetail> fetchVehicleDetail(
+    String vehicleId,
+    AnalysisFilter filter,
+  ) async {
+    try {
+      final response = await _dio.get(
+        'analysis/vehicles/$vehicleId/',
+        queryParameters: _query(filter),
+      );
+      return VehicleDetail.fromJson(response.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
+
   Map<String, String> _query(AnalysisFilter filter) => {
     'start': _day.format(filter.period.start),
     'end': _day.format(filter.period.end),
@@ -138,4 +154,12 @@ final driverDetailProvider = FutureProvider.autoDispose
       (ref, key) => ref
           .watch(analysisRepositoryProvider)
           .fetchDriverDetail(key.driverId, key.filter),
+    );
+
+/// 조건별 차량 상세. 화면을 떠나면 버린다.
+final vehicleDetailProvider = FutureProvider.autoDispose
+    .family<VehicleDetail, ({String vehicleId, AnalysisFilter filter})>(
+      (ref, key) => ref
+          .watch(analysisRepositoryProvider)
+          .fetchVehicleDetail(key.vehicleId, key.filter),
     );

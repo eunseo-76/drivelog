@@ -202,3 +202,71 @@ class StatStrip extends StatelessWidget {
     );
   }
 }
+
+/// 상세 화면 맨 위 큰 숫자: 왼쪽 "근무 시간 / 99시간", 오른쪽 작은 설명 두 줄.
+class DetailHeadline extends StatelessWidget {
+  const DetailHeadline({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.unit,
+    required this.side,
+  });
+
+  final String label;
+  final String value;
+  final String unit;
+  final String side;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              Text.rich(
+                TextSpan(
+                  text: value,
+                  style: const TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.5,
+                    height: 1.2,
+                  ),
+                  children: [
+                    TextSpan(
+                      text: unit,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text(
+          side,
+          textAlign: TextAlign.right,
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppColors.textSecondary,
+            height: 1.6,
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -122,51 +122,11 @@ class _WorkHours extends StatelessWidget {
     final perShift = endedShifts == 0
         ? 0
         : (row.workMinutes / 60 / endedShifts).round();
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                '근무 시간',
-                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-              ),
-              Text.rich(
-                TextSpan(
-                  text: formatNumber((row.workMinutes / 60).round()),
-                  style: const TextStyle(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.5,
-                    height: 1.2,
-                  ),
-                  children: const [
-                    TextSpan(
-                      text: '시간',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        Text(
-          '${row.workDays}일 근무 · $kinds\n근무당 $perShift시간',
-          textAlign: TextAlign.right,
-          style: const TextStyle(
-            fontSize: 13,
-            color: AppColors.textSecondary,
-            height: 1.6,
-          ),
-        ),
-      ],
+    return DetailHeadline(
+      label: '근무 시간',
+      value: formatNumber((row.workMinutes / 60).round()),
+      unit: '시간',
+      side: '${row.workDays}일 근무 · $kinds\n근무당 $perShift시간',
     );
   }
 }

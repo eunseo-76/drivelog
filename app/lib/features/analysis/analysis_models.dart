@@ -154,11 +154,17 @@ class DriverRow {
 }
 
 /// 차 한 대를 기사 한 명이 몬 km.
-typedef DriverKm = ({String driverId, String driverName, int km});
+typedef DriverKm = ({
+  String driverId,
+  String driverName,
+  int shiftCount,
+  int km,
+});
 
 /// 차 한 대의 숫자. km는 끝난 근무의 계기판 km, 근무·회차는 진행 중인 근무도.
 class VehicleRow {
   const VehicleRow({
+    required this.vehicleId,
     required this.vehicleName,
     required this.km,
     required this.shiftCount,
@@ -167,6 +173,7 @@ class VehicleRow {
     required this.drivers,
   });
 
+  final String vehicleId;
   final String vehicleName;
   final int km;
   final int shiftCount;
@@ -175,6 +182,7 @@ class VehicleRow {
   final List<DriverKm> drivers;
 
   factory VehicleRow.fromJson(Map<String, dynamic> json) => VehicleRow(
+    vehicleId: (json['vehicle'] as Map<String, dynamic>)['id'] as String,
     vehicleName: (json['vehicle'] as Map<String, dynamic>)['name'] as String,
     km: json['km'] as int,
     shiftCount: json['shift_count'] as int,
@@ -184,11 +192,13 @@ class VehicleRow {
       for (final item in json['drivers'] as List)
         if (item case {
           'driver': final Map<String, dynamic> driver,
+          'shift_count': final int shiftCount,
           'km': final int km,
         })
           (
             driverId: driver['id'] as String,
             driverName: driver['name'] as String,
+            shiftCount: shiftCount,
             km: km,
           ),
     ],
@@ -382,6 +392,80 @@ class DriverDetail {
     shifts: [
       for (final item in json['shifts'] as List)
         ShiftLine.fromJson(item as Map<String, dynamic>),
+    ],
+  );
+}
+
+/// 운행기록부 한 줄: 근무 하나의 계기판 km. 진행 중이면 endKm·km는 null.
+class OdometerLine {
+  const OdometerLine({
+    required this.shiftId,
+    required this.workDate,
+    required this.shiftType,
+    required this.driverId,
+    required this.driverName,
+    required this.startKm,
+    required this.endKm,
+    required this.km,
+  });
+
+  final String shiftId;
+  final DateTime workDate;
+  final String shiftType;
+  final String driverId;
+  final String driverName;
+  final int startKm;
+  final int? endKm;
+  final int? km;
+
+  factory OdometerLine.fromJson(Map<String, dynamic> json) {
+    final driver = json['driver'] as Map<String, dynamic>;
+    return OdometerLine(
+      shiftId: json['id'] as String,
+      workDate: DateTime.parse(json['work_date'] as String),
+      shiftType: json['shift_type'] as String,
+      driverId: driver['id'] as String,
+      driverName: driver['name'] as String,
+      startKm: json['start_km'] as int,
+      endKm: json['end_km'] as int?,
+      km: json['km'] as int?,
+    );
+  }
+}
+
+/// 차량 상세(`GET analysis/vehicles/<id>/`, 설계서 22): 차량 탭 숫자 + 근무 시간과 나눔, 날짜별 km, 운행기록부(최근 순).
+class VehicleDetail {
+  const VehicleDetail({
+    required this.row,
+    required this.workMinutes,
+    required this.time,
+    required this.dailyKm,
+    required this.logbook,
+  });
+
+  final VehicleRow row;
+  final int workMinutes;
+  final ({int drive, int empty, int stay, int baseWait}) time;
+  final Map<DateTime, int> dailyKm;
+  final List<OdometerLine> logbook;
+
+  factory VehicleDetail.fromJson(Map<String, dynamic> json) => VehicleDetail(
+    row: VehicleRow.fromJson(json),
+    workMinutes: json['work_minutes'] as int,
+    time: (
+      drive: json['drive_minutes'] as int,
+      empty: json['empty_minutes'] as int,
+      stay: json['stay_minutes'] as int,
+      baseWait: json['base_wait_minutes'] as int,
+    ),
+    dailyKm: {
+      for (final item in json['daily'] as List)
+        if (item case {'date': final String date, 'km': final int km})
+          DateTime.parse(date): km,
+    },
+    logbook: [
+      for (final item in json['logbook'] as List)
+        OdometerLine.fromJson(item as Map<String, dynamic>),
     ],
   );
 }

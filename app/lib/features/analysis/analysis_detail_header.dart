@@ -7,11 +7,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 /// 분석 상세 화면 위쪽(설계서 18, 21, 22): ‹, [leading] + 제목, 아래 기간 · 차량.
+/// 차량 상세처럼 제목이 차량이면 [showVehicle]을 끈다.
 class AnalysisDetailHeader extends ConsumerWidget {
-  const AnalysisDetailHeader({super.key, required this.title, this.leading});
+  const AnalysisDetailHeader({
+    super.key,
+    required this.title,
+    this.leading,
+    this.showVehicle = true,
+  });
 
   final String title;
   final Widget? leading;
+  final bool showVehicle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -20,7 +27,8 @@ class AnalysisDetailHeader extends ConsumerWidget {
     final vehicle = vehicles.where((v) => v.id == filter.vehicleId).firstOrNull;
     final subtitle = [
       periodLabel(filter.period, dateOnly(DateTime.now())),
-      vehicle == null ? '차량 전체' : '${vehicle.modelName} ${vehicle.name}',
+      if (showVehicle)
+        vehicle == null ? '차량 전체' : '${vehicle.modelName} ${vehicle.name}',
     ].join(' · ');
 
     return Padding(

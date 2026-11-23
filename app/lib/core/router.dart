@@ -2,6 +2,7 @@ import 'package:drivelog/core/home_shell.dart';
 import 'package:drivelog/features/analysis/analysis_screen.dart';
 import 'package:drivelog/features/analysis/customer_detail_screen.dart';
 import 'package:drivelog/features/analysis/driver_detail_screen.dart';
+import 'package:drivelog/features/analysis/vehicle_detail_screen.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/auth/auth_models.dart';
 import 'package:drivelog/features/auth/landing_screen.dart';
@@ -74,6 +75,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/analysis',
                 builder: (context, state) => const AnalysisScreen(),
                 routes: [
+                  GoRoute(
+                    path: 'vehicles/:vehicleId',
+                    builder: (context, state) => VehicleDetailScreen(
+                      vehicleId: state.pathParameters['vehicleId']!,
+                    ),
+                  ),
                   GoRoute(
                     path: 'drivers/:driverId',
                     builder: (context, state) => DriverDetailScreen(

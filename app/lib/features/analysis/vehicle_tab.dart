@@ -9,6 +9,7 @@ import 'package:drivelog/features/analysis/analysis_tab_body.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 /// 분석 · 차량 탭(설계서 17): 맨 위 합계 한 줄, 차량 카드. km 많은 순.
 class VehicleTab extends ConsumerWidget {
@@ -63,6 +64,7 @@ class VehicleCard extends ConsumerWidget {
 
     return AnalysisCard(
       title: row.vehicleName,
+      onTap: () => context.push('/analysis/vehicles/${row.vehicleId}'),
       children: [
         BigNumberLine(
           value: formatNumber(row.km),
