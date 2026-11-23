@@ -1,0 +1,168 @@
+from datetime import date
+
+import pytest
+from django.contrib.auth.models import Group, Permission
+from rest_framework.test import APIClient
+
+from logbook.analysis import AnalysisFilter, find_customer_analysis
+from logbook.models import (
+    ArriveSource,
+    Cargo,
+    CargoEvent,
+    CargoEventKind,
+    DepartSource,
+    Run,
+    Stop,
+)
+from logbook.tests.conftest import at
+from masters.models import Customer, ItemType, Place, Process, Vehicle
+
+OCTOBER = AnalysisFilter(start=date(2026, 10, 1), end=date(2026, 10, 31))
+
+
+def _client(user):
+    client = APIClient()
+    client.force_authenticate(user)
+    return client
+
+
+@pytest.fixture
+def viewer(django_user_model):
+    user = django_user_model.objects.create_user(username="박뷰어", password="test")
+    group = Group.objects.create(name="viewer")
+    group.permissions.add(Permission.objects.get(codename="view_analysis"))
+    user.groups.add(group)
+    return user
+
+
+@pytest.fixture
+def masters():
+    return {
+        "kp": Customer.objects.create(name="케이프린트", short_name="KP", color="orange"),
+        "ssi": Customer.objects.create(name="SS인더스", short_name="SSI", color="green"),
+        "product": ItemType.objects.create(name="제품", unit="PNL", is_product=True),
+        "plate": ItemType.objects.create(name="제판", unit="종"),
+        "he": Process.objects.create(name="HE"),
+        "base": Place.objects.create(name="뉴프린텍", short_name="NPT", is_base=True),
+        "tlb": Place.objects.create(name="티엘비", short_name="TLB"),
+        "tera": Place.objects.create(name="테라", short_name="테라"),
+    }
+
+
+@pytest.fixture
+def record(driver):
+    """정차를 만들고 그 자리에서 인수·인계를 남기는 함수들."""
+
+    def stop(shift, place, arrived_at, departed_at):
+        return Stop.objects.create(
+            shift=shift,
+            place=place,
+            arrive_source=ArriveSource.MANUAL,
+            arrived_at=arrived_at,
+            departed_at=departed_at,
+            depart_source=DepartSource.BUTTON,
+            created_by=driver,
+        )
+
+    def pick_up(stop, **fields):
+        cargo = Cargo.objects.create(created_by=driver, **fields)
+        CargoEvent.objects.create(
+            cargo=cargo,
+            stop=stop,
+            kind=CargoEventKind.PICKUP,
+            recorded_at=stop.arrived_at,
+            created_by=driver,
+        )
+        return cargo
+
+    def drop_off(stop, cargo):
+        CargoEvent.objects.create(
+            cargo=cargo,
+            stop=stop,
+            kind=CargoEventKind.DROPOFF,
+            recorded_at=stop.arrived_at,
+            created_by=driver,
+        )
+
+    return stop, pick_up, drop_off
+
+
+@pytest.fixture
+def october_shift(make_shift, driver, masters, record):
+    """10/15 근무 하나: 회차 1개, KP 제품 2개(HE 5 LOT, 제품 3 LOT) TLB→테라, SSI 제판 1개 TLB→기지."""
+    stop, pick_up, drop_off = record
+    m = masters
+    shift = make_shift(at(8), at(18))
+    Run.objects.create(shift=shift, started_at=at(9), ended_at=at(10), created_by=driver)
+    tlb = stop(shift, m["tlb"], at(9, 10), at(9, 20))
+    he = pick_up(tlb, customer=m["kp"], item_type=m["product"], process=m["he"], lot_count=5)
+    plain = pick_up(tlb, customer=m["kp"], item_type=m["product"], lot_count=3)
+    plate = pick_up(tlb, customer=m["ssi"], item_type=m["plate"], qty=2)
+    tera = stop(shift, m["tera"], at(9, 30), at(9, 40))
+    drop_off(tera, he)
+    drop_off(tera, plain)
+    base = stop(shift, m["base"], at(10), at(10, 5))
+    drop_off(base, plate)
+    return shift
+
+
+@pytest.mark.django_db
+def test_요약은_회차_근무한_날_인수_인계_제품_LOT(october_shift):
+    summary = find_customer_analysis(OCTOBER).summary
+
+    assert (summary.run_count, summary.work_days) == (1, 1)
+    assert (summary.cargo_event_count, summary.product_lots) == (6, 8)
+
+
+@pytest.mark.django_db
+def test_고객사별_숫자(october_shift, masters):
+    rows = {row.customer.short_name: row for row in find_customer_analysis(OCTOBER).customers}
+
+    kp = rows["KP"]
+    assert (kp.cargo_event_count, kp.product_lots, kp.cargo_count) == (4, 8, 2)
+    assert kp.top_items == [("HE", 1), ("제품", 1)]
+    assert kp.visit_count == 2
+
+    ssi = rows["SSI"]
+    assert (ssi.cargo_event_count, ssi.product_lots, ssi.visit_count) == (2, 0, 1)
+
+
+@pytest.mark.django_db
+def test_인수_인계_많은_순(october_shift):
+    names = [row.customer.short_name for row in find_customer_analysis(OCTOBER).customers]
+
+    assert names == ["KP", "SSI"]
+
+
+@pytest.mark.django_db
+def test_기간_밖과_다른_차는_빠진다(october_shift):
+    november = AnalysisFilter(start=date(2026, 11, 1), end=date(2026, 11, 30))
+    other = AnalysisFilter(
+        start=OCTOBER.start, end=OCTOBER.end, vehicle=Vehicle.objects.create(name="2호")
+    )
+
+    assert find_customer_analysis(november).customers == []
+    assert find_customer_analysis(other).summary.run_count == 0
+
+
+@pytest.mark.django_db
+def test_뷰어는_고객사_분석을_본다(viewer, october_shift):
+    response = _client(viewer).get("/api/v1/analysis/customers/?start=2026-10-01&end=2026-10-31")
+
+    assert response.status_code == 200
+    assert response.json()["customers"][0]["top_items"][0] == {"name": "HE", "count": 1}
+
+
+@pytest.mark.django_db
+def test_기사는_분석을_못_본다(driver):
+    response = _client(driver).get("/api/v1/analysis/customers/?start=2026-10-01&end=2026-10-31")
+
+    assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_끝이_시작보다_앞이면_400(viewer):
+    response = _client(viewer).get("/api/v1/analysis/customers/?start=2026-10-31&end=2026-10-01")
+
+    assert response.status_code == 400
+    assert response.json()["errors"][0]["code"] == "invalid_period"

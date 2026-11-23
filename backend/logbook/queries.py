@@ -179,19 +179,31 @@ def find_status(now):
 def find_period_total(work_date, shift_type):
     """그 구간 근무들의 회차 수, 인수·인계 수, 인수한 제품 LOT 합."""
     shifts = Shift.objects.filter(work_date=work_date, shift_type=shift_type)
-    pickups_here = CargoEvent.objects.filter(
-        cargo=OuterRef("pk"), kind=CargoEventKind.PICKUP, stop__shift__in=shifts
-    )
-    lots = Cargo.objects.filter(Exists(pickups_here), item_type__is_product=True).aggregate(
-        total=Sum("lot_count")
-    )["total"]
     return PeriodTotal(
         work_date=work_date,
         shift_type=shift_type,
         run_count=Run.objects.filter(shift__in=shifts).count(),
         cargo_event_count=CargoEvent.objects.filter(stop__shift__in=shifts).count(),
-        product_lots=lots or 0,
+        product_lots=find_product_lots(shifts),
     )
+
+
+def find_picked_up_cargos(shifts):
+    """이 근무들에서 인수한 물건."""
+    pickups = CargoEvent.objects.filter(
+        cargo=OuterRef("pk"), kind=CargoEventKind.PICKUP, stop__shift__in=shifts
+    )
+    return Cargo.objects.filter(Exists(pickups))
+
+
+def find_product_lots(shifts):
+    """이 근무들에서 인수한 제품의 LOT 합."""
+    total = (
+        find_picked_up_cargos(shifts)
+        .filter(item_type__is_product=True)
+        .aggregate(total=Sum("lot_count"))["total"]
+    )
+    return total or 0
 
 
 def find_vehicle_status(vehicle):

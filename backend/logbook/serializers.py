@@ -3,6 +3,7 @@
 from rest_framework import serializers
 
 from accounts.serializers import display_name
+from core.errors import ErrorCode
 from logbook.queries import ALL_DRIVERS
 from masters.models import Customer, ItemType, Place, Process, Vehicle
 
@@ -348,3 +349,61 @@ class StatusSerializer(serializers.Serializer):
     period = PeriodTotalSerializer()
     previous = PeriodTotalSerializer()
     vehicles = VehicleStatusSerializer(many=True)
+
+
+MAX_ANALYSIS_DAYS = 366
+
+
+class AnalysisQuery(serializers.Serializer):
+    """분석 조건. start·end는 근무 날짜(야간은 시작한 날), vehicle이 없으면 전체."""
+
+    start = serializers.DateField()
+    end = serializers.DateField()
+    vehicle = serializers.PrimaryKeyRelatedField(queryset=Vehicle.objects.all(), required=False)
+
+    def validate(self, attrs):
+        days = (attrs["end"] - attrs["start"]).days
+        if not 0 <= days < MAX_ANALYSIS_DAYS:
+            raise serializers.ValidationError(
+                f"기간은 시작일부터 {MAX_ANALYSIS_DAYS}일 안에서 골라 주세요.",
+                code=ErrorCode.INVALID_PERIOD,
+            )
+        return attrs
+
+
+class AnalysisSummarySerializer(serializers.Serializer):
+    """분석 위쪽 숫자 칸."""
+
+    run_count = serializers.IntegerField()
+    work_days = serializers.IntegerField()
+    cargo_event_count = serializers.IntegerField()
+    product_lots = serializers.IntegerField()
+
+
+class AnalysisCustomerSerializer(serializers.ModelSerializer):
+    """분석에 보이는 고객사. 사용 중지된 고객사도 이름이 보이게 함께 준다."""
+
+    class Meta:
+        model = Customer
+        fields = ["id", "name", "short_name", "color"]
+
+
+class CustomerRowSerializer(serializers.Serializer):
+    """고객사 한 곳의 숫자."""
+
+    customer = AnalysisCustomerSerializer()
+    cargo_event_count = serializers.IntegerField()
+    product_lots = serializers.IntegerField()
+    top_items = serializers.SerializerMethodField()
+    cargo_count = serializers.IntegerField()
+    visit_count = serializers.IntegerField()
+
+    def get_top_items(self, row):
+        return [{"name": name, "count": count} for name, count in row.top_items]
+
+
+class CustomerAnalysisSerializer(serializers.Serializer):
+    """고객사 탭(설계서 14) 응답."""
+
+    summary = AnalysisSummarySerializer()
+    customers = CustomerRowSerializer(many=True)

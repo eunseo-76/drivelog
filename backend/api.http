@@ -63,6 +63,10 @@ Authorization: Token {{login.response.body.token}}
 GET {{host}}/status/
 Authorization: Token {{login.response.body.token}}
 
+### 2-9. 분석 · 고객사 (기간은 근무 날짜, vehicle은 빼면 전체)
+GET {{host}}/analysis/customers/?start=2026-11-01&end=2026-11-30
+Authorization: Token {{login.response.body.token}}
+
 ### 3. 도착: 기지
 # @name stopBase
 POST {{host}}/stops/

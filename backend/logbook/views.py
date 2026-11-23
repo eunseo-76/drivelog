@@ -10,18 +10,20 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.permissions import require_permission
-from logbook import queries
+from logbook import analysis, queries
 from masters.models import Vehicle
 
 from . import services
 from .models import Cargo, CargoEvent, CargoEventKind, Run, Shift, Stop
 from .permissions import LogbookPermissions, can_view_all_logbook
 from .serializers import (
+    AnalysisQuery,
     CargoDropOffEditInput,
     CargoDropOffInput,
     CargoPickUpEditInput,
     CargoPickUpInput,
     CargoSerializer,
+    CustomerAnalysisSerializer,
     RunSerializer,
     ShiftEditInput,
     ShiftEndInput,
@@ -276,3 +278,21 @@ class StatusView(APIView):
 
     def get(self, request):
         return Response(StatusSerializer(queries.find_status(timezone.now())).data)
+
+
+def _analysis_filter(request):
+    """?start=&end=&vehicle=를 검사해 분석 조건으로 바꾼다."""
+    query = _validated_query(AnalysisQuery, request)
+    return analysis.AnalysisFilter(
+        start=query["start"], end=query["end"], vehicle=query.get("vehicle")
+    )
+
+
+class CustomerAnalysisView(APIView):
+    """분석 · 고객사 탭(설계서 14)."""
+
+    permission_classes = [require_permission("logbook.view_analysis")]
+
+    def get(self, request):
+        data = analysis.find_customer_analysis(_analysis_filter(request))
+        return Response(CustomerAnalysisSerializer(data).data)
