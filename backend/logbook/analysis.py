@@ -247,3 +247,50 @@ def _loaded_windows(shift):
 def _is_loaded(windows, at):
     """그 시각에 실린 물건이 하나라도 있었나."""
     return any(start <= at and (end is None or end > at) for start, end in windows)
+
+
+@dataclass
+class DriverKm:
+    """차 한 대를 기사 한 명이 몬 km."""
+
+    driver: object
+    km: int = 0
+
+
+@dataclass
+class VehicleRow:
+    """차 한 대의 숫자. km는 끝난 근무의 계기판 km(종료 − 시작), 근무·회차는 진행 중인 근무도 센다."""
+
+    vehicle: Vehicle
+    km: int = 0
+    shift_count: int = 0
+    work_days: int = 0
+    run_count: int = 0
+    drivers: list[DriverKm] = field(default_factory=list)
+
+
+def find_vehicle_analysis(f):
+    """차량별 계기판 km와 기사별 km, 근무한 날, 근무, 회차. km 많은 순, 기사도 km 많은 순."""
+    shifts = find_period_shifts(f).select_related("driver", "vehicle")
+    runs = dict(
+        Run.objects.filter(shift__in=shifts).values_list("shift__vehicle").annotate(n=Count("pk"))
+    )
+    rows = {}
+    days = {}
+    by_driver = {}
+    for shift in shifts:
+        row = rows.setdefault(shift.vehicle_id, VehicleRow(vehicle=shift.vehicle))
+        row.shift_count += 1
+        days.setdefault(shift.vehicle_id, set()).add(shift.work_date)
+        driver_km = by_driver.setdefault(shift.vehicle_id, {}).setdefault(
+            shift.driver_id, DriverKm(driver=shift.driver)
+        )
+        if shift.ended_at is not None and shift.end_km is not None:
+            km = shift.end_km - shift.start_km
+            row.km += km
+            driver_km.km += km
+    for vehicle_id, row in rows.items():
+        row.work_days = len(days[vehicle_id])
+        row.run_count = runs.get(vehicle_id, 0)
+        row.drivers = sorted(by_driver[vehicle_id].values(), key=lambda d: d.km, reverse=True)
+    return sorted(rows.values(), key=lambda row: row.km, reverse=True)

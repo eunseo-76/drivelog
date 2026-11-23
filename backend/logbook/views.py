@@ -37,6 +37,7 @@ from .serializers import (
     StopDepartInput,
     StopEditInput,
     StopSerializer,
+    VehicleRowSerializer,
     VersionInput,
 )
 
@@ -307,3 +308,13 @@ class DriverAnalysisView(APIView):
     def get(self, request):
         rows = analysis.find_driver_analysis(_analysis_filter(request))
         return Response({"drivers": DriverRowSerializer(rows, many=True).data})
+
+
+class VehicleAnalysisView(APIView):
+    """분석 · 차량 탭(설계서 17)."""
+
+    permission_classes = [require_permission("logbook.view_analysis")]
+
+    def get(self, request):
+        rows = analysis.find_vehicle_analysis(_analysis_filter(request))
+        return Response({"vehicles": VehicleRowSerializer(rows, many=True).data})

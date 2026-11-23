@@ -9,6 +9,7 @@ from logbook.analysis import (
     find_customer_analysis,
     find_driver_analysis,
     find_time_breakdown,
+    find_vehicle_analysis,
 )
 from logbook.models import (
     ArriveSource,
@@ -240,3 +241,31 @@ def test_뷰어는_기사_분석을_못_본다(viewer):
     response = _client(viewer).get("/api/v1/analysis/drivers/?start=2026-10-01&end=2026-10-31")
 
     assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_차량별_계기판_km와_기사별_km(october_shift, make_shift, django_user_model, vehicle):
+    other = django_user_model.objects.create_user(username="박기사", password="test")
+    make_shift(at(8, day=16), at(18, day=16), driver=other, start_km=1100, end_km=1350)
+    make_shift(at(19, day=20))
+    second = Vehicle.objects.create(name="2호")
+    make_shift(at(8), at(18), vehicle=second, driver=other, start_km=500, end_km=530)
+
+    rows = find_vehicle_analysis(OCTOBER)
+
+    assert [row.vehicle.name for row in rows] == ["1호", "2호"]
+    first = rows[0]
+    assert (first.km, first.shift_count, first.work_days, first.run_count) == (350, 3, 3, 1)
+    assert [(d.driver.username, d.km) for d in first.drivers] == [("박기사", 250), ("김기사", 100)]
+
+
+@pytest.mark.django_db
+def test_뷰어는_차량_분석을_본다(viewer, october_shift):
+    response = _client(viewer).get("/api/v1/analysis/vehicles/?start=2026-10-01&end=2026-10-31")
+
+    assert response.status_code == 200
+    row = response.json()["vehicles"][0]
+    assert (row["vehicle"]["name"], row["km"]) == ("1호", 100)
+    assert row["drivers"] == [
+        {"driver": {"id": str(october_shift.driver_id), "name": "김기사"}, "km": 100}
+    ]

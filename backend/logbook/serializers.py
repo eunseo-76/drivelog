@@ -443,3 +443,25 @@ class DriverRowSerializer(serializers.Serializer):
 
     def get_base_wait_minutes(self, row):
         return _minutes(row.time.base_wait)
+
+
+class DriverKmSerializer(serializers.Serializer):
+    """차 한 대를 기사 한 명이 몬 km."""
+
+    driver = UserSummarySerializer()
+    km = serializers.IntegerField()
+
+
+class VehicleRowSerializer(serializers.Serializer):
+    """차 한 대의 숫자. km는 끝난 근무의 계기판 km."""
+
+    vehicle = serializers.SerializerMethodField()
+    km = serializers.IntegerField()
+    shift_count = serializers.IntegerField()
+    work_days = serializers.IntegerField()
+    run_count = serializers.IntegerField()
+    drivers = DriverKmSerializer(many=True)
+
+    def get_vehicle(self, row):
+        vehicle = row.vehicle
+        return {"id": vehicle.pk, "name": f"{vehicle.model_name} {vehicle.name}".strip()}
