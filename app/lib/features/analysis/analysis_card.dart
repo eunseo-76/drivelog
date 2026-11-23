@@ -108,3 +108,18 @@ class CardFootnote extends StatelessWidget {
     );
   }
 }
+
+/// 상세 화면의 칸 제목. 예: "품목·공정별".
+class AnalysisSectionTitle extends StatelessWidget {
+  const AnalysisSectionTitle({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+    );
+  }
+}

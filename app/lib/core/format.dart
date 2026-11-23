@@ -16,3 +16,7 @@ int minutesBetween(DateTime from, DateTime to) {
 
 /// 근무 구분 이름. day → 주간, night → 야간.
 String shiftTypeLabel(String shiftType) => shiftType == 'day' ? '주간' : '야간';
+
+/// 분을 화면 글자로. 1시간 미만이면 "45분", 아니면 반올림한 "19시간".
+String formatDuration(int minutes) =>
+    minutes < 60 ? '$minutes분' : '${formatNumber((minutes / 60).round())}시간';

@@ -186,3 +186,96 @@ class VehicleRow {
     ],
   );
 }
+
+/// 출발지 → 도착지 하나의 옮긴 횟수(인계 횟수)와 내린 제품 LOT.
+typedef PlaceCount = ({String placeName, int count, int lots});
+
+/// 도착한 곳 하나와 출발지별 숫자.
+typedef Destination = ({PlaceCount place, List<PlaceCount> origins});
+
+/// 품목(공정) 한 줄. 수량 단위는 제품이면 LOT, 아니면 품목 단위.
+typedef ItemRow = ({String name, int cargoEventCount, int qty, String unit});
+
+/// 날짜 하나의 값. 그래프 막대 하나.
+typedef DailyValue = ({DateTime date, int value});
+
+PlaceCount _placeCount(Map<String, dynamic> json) => (
+  placeName: (json['place'] as Map<String, dynamic>)['short_name'] as String,
+  count: json['count'] as int,
+  lots: json['lots'] as int,
+);
+
+/// 고객사 상세(`GET analysis/customers/<id>/`, 설계서 18).
+class CustomerDetail {
+  const CustomerDetail({
+    required this.customer,
+    required this.cargoEventCount,
+    required this.productLots,
+    required this.otherQty,
+    required this.loadedMinutes,
+    required this.daily,
+    required this.destinations,
+    required this.items,
+  });
+
+  final AnalysisCustomer customer;
+  final int cargoEventCount;
+  final int productLots;
+  final List<({String item, String unit, int qty})> otherQty;
+  final int loadedMinutes;
+  final List<DailyValue> daily;
+  final List<Destination> destinations;
+  final List<ItemRow> items;
+
+  factory CustomerDetail.fromJson(Map<String, dynamic> json) {
+    final customer = json['customer'] as Map<String, dynamic>;
+    return CustomerDetail(
+      customer: (
+        id: customer['id'] as String,
+        name: customer['name'] as String,
+        shortName: customer['short_name'] as String,
+        color: customer['color'] as String,
+      ),
+      cargoEventCount: json['cargo_event_count'] as int,
+      productLots: json['product_lots'] as int,
+      otherQty: [
+        for (final item in json['other_qty'] as List)
+          if (item case {
+            'item': final String name,
+            'unit': final String unit,
+            'qty': final int qty,
+          })
+            (item: name, unit: unit, qty: qty),
+      ],
+      loadedMinutes: json['loaded_minutes'] as int,
+      daily: [
+        for (final item in json['daily'] as List)
+          if (item case {
+            'date': final String date,
+            'cargo_event_count': final int count,
+          })
+            (date: DateTime.parse(date), value: count),
+      ],
+      destinations: [
+        for (final item in json['destinations'] as List)
+          (
+            place: _placeCount(item as Map<String, dynamic>),
+            origins: [
+              for (final origin in item['origins'] as List)
+                _placeCount(origin as Map<String, dynamic>),
+            ],
+          ),
+      ],
+      items: [
+        for (final item in json['items'] as List)
+          if (item case {
+            'name': final String name,
+            'cargo_event_count': final int count,
+            'qty': final int qty,
+            'unit': final String unit,
+          })
+            (name: name, cargoEventCount: count, qty: qty, unit: unit),
+      ],
+    );
+  }
+}

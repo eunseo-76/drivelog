@@ -37,6 +37,9 @@ abstract final class AppColors {
 
   static const divider = Color(0xfff0f0ee);
 
+  /// 달력·그래프의 토·일 날짜
+  static const weekend = Color(0xffc8413b);
+
   static const error = Color(0xffd32f2f);
 
   /// 기록 종류 꼬리표 (바탕, 글자): 인수, 인계

@@ -1,5 +1,6 @@
 import 'package:drivelog/core/home_shell.dart';
 import 'package:drivelog/features/analysis/analysis_screen.dart';
+import 'package:drivelog/features/analysis/customer_detail_screen.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/auth/auth_models.dart';
 import 'package:drivelog/features/auth/landing_screen.dart';
@@ -71,6 +72,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/analysis',
                 builder: (context, state) => const AnalysisScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'customers/:customerId',
+                    builder: (context, state) => CustomerDetailScreen(
+                      customerId: state.pathParameters['customerId']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -143,7 +152,9 @@ String? _homeRedirect(User? user, AsyncValue<Shift?> shift, String here) {
     return driving ? '/status' : null;
   }
   final onManageRoute =
-      manageRoutes.contains(here) || here.startsWith('/manage/');
+      manageRoutes.contains(here) ||
+      here.startsWith('/manage/') ||
+      here.startsWith('/analysis/');
   if (!managing && onManageRoute) return '/landing';
   if (here != '/landing' && !driveRoutes.contains(here)) return null;
   if (shift.isLoading) return null;

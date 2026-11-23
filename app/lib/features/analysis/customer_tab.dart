@@ -1,6 +1,7 @@
 import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/customer_chip.dart';
+import 'package:drivelog/core/widgets/proportion_bar.dart';
 import 'package:drivelog/core/widgets/segmented_control.dart';
 import 'package:drivelog/features/analysis/analysis_filter.dart';
 import 'package:drivelog/features/analysis/analysis_models.dart';
@@ -9,6 +10,7 @@ import 'package:drivelog/features/analysis/analysis_tab_body.dart';
 import 'package:drivelog/features/analysis/summary_cards.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 /// 분석 · 고객사 탭(설계서 14): 숫자 카드, 고객사 비교 막대, 고객사 카드.
 class CustomerTab extends ConsumerWidget {
@@ -154,24 +156,7 @@ class _BarRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Container(
-              height: 16,
-              alignment: Alignment.centerLeft,
-              decoration: BoxDecoration(
-                color: AppColors.fill,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: FractionallySizedBox(
-                widthFactor: fraction,
-                heightFactor: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-              ),
-            ),
+            child: ProportionBar(fraction: fraction, color: color),
           ),
           const SizedBox(width: 8),
           SizedBox(
@@ -188,7 +173,8 @@ class _BarRow extends StatelessWidget {
   }
 }
 
-/// 고객사 카드: 칩·이름, 인수·인계·제품 LOT, 많이 실은 품목·공정, 맡긴 물건·거래처 방문.
+/// 고객사 카드: 칩·이름 ›, 인수·인계·제품 LOT, 많이 실은 품목·공정, 맡긴 물건·거래처 방문.
+/// 누르면 고객사 상세.
 class CustomerCard extends StatelessWidget {
   const CustomerCard({super.key, required this.row});
 
@@ -197,59 +183,70 @@ class CustomerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final customer = row.customer;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        border: Border.all(color: AppColors.divider),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              CustomerChip(label: customer.shortName, color: customer.color),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  customer.name,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+    return GestureDetector(
+      onTap: () => context.push('/analysis/customers/${customer.id}'),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.divider),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CustomerChip(label: customer.shortName, color: customer.color),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    customer.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              _CardStat(
-                label: '인수·인계',
-                value: '${formatNumber(row.cargoEventCount)}건',
-              ),
-              const SizedBox(width: 4),
-              _CardStat(label: '제품 LOT', value: formatNumber(row.productLots)),
-              const SizedBox(width: 4),
-              const Spacer(),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 4,
-            runSpacing: 4,
-            children: [
-              for (final item in row.topItems)
-                _InfoChip(text: '${item.name} ${formatNumber(item.count)}'),
-              _InfoChip(
-                text:
-                    '맡긴 물건 ${formatNumber(row.cargoCount)} · '
-                    '거래처 방문 ${formatNumber(row.visitCount)}회',
-              ),
-            ],
-          ),
-        ],
+                const Text(
+                  '›',
+                  style: TextStyle(fontSize: 18, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                _CardStat(
+                  label: '인수·인계',
+                  value: '${formatNumber(row.cargoEventCount)}건',
+                ),
+                const SizedBox(width: 4),
+                _CardStat(
+                  label: '제품 LOT',
+                  value: formatNumber(row.productLots),
+                ),
+                const SizedBox(width: 4),
+                const Spacer(),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                for (final item in row.topItems)
+                  _InfoChip(text: '${item.name} ${formatNumber(item.count)}'),
+                _InfoChip(
+                  text:
+                      '맡긴 물건 ${formatNumber(row.cargoCount)} · '
+                      '거래처 방문 ${formatNumber(row.visitCount)}회',
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

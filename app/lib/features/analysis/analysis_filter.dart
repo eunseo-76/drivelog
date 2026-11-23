@@ -100,6 +100,10 @@ String? periodName(AnalysisPeriod period, DateTime today) {
       : '${start.year}년 ${start.month}월';
 }
 
+/// 위쪽 설명 글자: "이번 달 10/1–10/13". 이름이 없으면 범위만.
+String periodLabel(AnalysisPeriod period, DateTime today) =>
+    [?periodName(period, today), periodRange(period)].join(' ');
+
 /// 10/1–10/13, 하루면 10/13.
 String periodRange(AnalysisPeriod period) {
   String md(DateTime d) => '${d.month}/${d.day}';

@@ -60,6 +60,22 @@ class AnalysisRepository {
     }
   }
 
+  /// 고객사 상세: 요약, 날짜별 인수·인계, 도착한 곳, 품목·공정별.
+  Future<CustomerDetail> fetchCustomerDetail(
+    String customerId,
+    AnalysisFilter filter,
+  ) async {
+    try {
+      final response = await _dio.get(
+        'analysis/customers/$customerId/',
+        queryParameters: _query(filter),
+      );
+      return CustomerDetail.fromJson(response.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
+
   Map<String, String> _query(AnalysisFilter filter) => {
     'start': _day.format(filter.period.start),
     'end': _day.format(filter.period.end),
@@ -90,4 +106,12 @@ final vehicleAnalysisProvider = FutureProvider.autoDispose
     .family<List<VehicleRow>, AnalysisFilter>(
       (ref, filter) =>
           ref.watch(analysisRepositoryProvider).fetchVehicles(filter),
+    );
+
+/// 조건별 고객사 상세. 화면을 떠나면 버린다.
+final customerDetailProvider = FutureProvider.autoDispose
+    .family<CustomerDetail, ({String customerId, AnalysisFilter filter})>(
+      (ref, key) => ref
+          .watch(analysisRepositoryProvider)
+          .fetchCustomerDetail(key.customerId, key.filter),
     );

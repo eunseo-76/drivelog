@@ -4,19 +4,35 @@ import 'package:flutter/material.dart';
 /// 숫자 카드 하나: 이름, 큰 숫자, 아래 작은 설명.
 typedef SummaryItem = ({String label, String value, String sub});
 
-/// 분석 위쪽 숫자 카드를 한 줄로 나란히(설계서 14).
+/// 분석 숫자 카드를 나란히(설계서 14, 18). [columns]가 있으면 그 개수씩 줄을 나눈다.
 class SummaryCards extends StatelessWidget {
-  const SummaryCards({super.key, required this.items});
+  const SummaryCards({super.key, required this.items, this.columns});
 
   final List<SummaryItem> items;
+  final int? columns;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final perRow = columns ?? items.length;
+    return Column(
       children: [
-        for (final (index, item) in items.indexed) ...[
-          if (index > 0) const SizedBox(width: 8),
-          Expanded(child: _SummaryCard(item: item)),
+        for (var start = 0; start < items.length; start += perRow) ...[
+          if (start > 0) const SizedBox(height: 8),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = start; i < start + perRow; i++) ...[
+                  if (i > start) const SizedBox(width: 8),
+                  Expanded(
+                    child: i < items.length
+                        ? _SummaryCard(item: items[i])
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ],
       ],
     );
