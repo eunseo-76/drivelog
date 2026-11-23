@@ -9,6 +9,7 @@ from logbook.analysis import (
     find_customer_analysis,
     find_customer_detail,
     find_driver_analysis,
+    find_driver_detail,
     find_time_breakdown,
     find_vehicle_analysis,
 )
@@ -332,3 +333,41 @@ def test_뷰어는_고객사_상세를_본다(viewer, october_shift, masters):
     assert (body["cargo_event_count"], body["loaded_minutes"]) == (2, 30)
     assert body["destinations"][0]["place"]["short_name"] == "NPT"
     assert body["daily"] == [{"date": "2026-10-15", "cargo_event_count": 2}]
+
+
+@pytest.mark.django_db
+def test_기사_상세_근무_목록과_물건_넘김(october_shift, make_shift, masters, record, driver):
+    stop, pick_up, _ = record
+    left = make_shift(at(8, day=16), at(18, day=16), start_km=1100, end_km=1130)
+    tlb = stop(left, masters["tlb"], at(9, day=16), at(9, 10, day=16))
+    pick_up(tlb, customer=masters["kp"], item_type=masters["plate"], qty=1)
+    make_shift(at(19, day=20), shift_type="day", start_km=1130)
+
+    detail = find_driver_detail(OCTOBER, driver)
+
+    assert (detail.shift_count, detail.work_days, detail.km) == (3, 3, 130)
+    assert (detail.run_count, detail.cargo_event_count) == (1, 7)
+    assert [(line.shift.work_date.day, line.km, line.handed_over) for line in detail.shifts] == [
+        (20, None, False),
+        (16, 30, True),
+        (15, 100, False),
+    ]
+    assert detail.daily[date(2026, 10, 15)].run_count == 1
+
+
+@pytest.mark.django_db
+def test_대표는_기사_상세를_보고_뷰어는_못_본다(owner, viewer, october_shift, driver):
+    url = f"/api/v1/analysis/drivers/{driver.pk}/?start=2026-10-01&end=2026-10-31"
+
+    response = _client(owner).get(url)
+    assert _client(viewer).get(url).status_code == 403
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["work_minutes"], body["km"], body["drive_minutes"]) == (600, 100, 30)
+    [line] = body["shifts"]
+    assert (line["vehicle"]["name"], line["run_count"], line["handed_over"]) == ("1호", 1, False)
+    assert len(line["runs"]) == 1
+    assert body["daily"] == [
+        {"date": "2026-10-15", "run_count": 1, "cargo_event_count": 6, "km": 100}
+    ]

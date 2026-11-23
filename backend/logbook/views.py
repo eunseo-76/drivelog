@@ -1,5 +1,6 @@
 """운행 기록 API."""
 
+from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
@@ -25,6 +26,7 @@ from .serializers import (
     CargoSerializer,
     CustomerAnalysisSerializer,
     CustomerDetailSerializer,
+    DriverDetailSerializer,
     DriverRowSerializer,
     RunSerializer,
     ShiftEditInput,
@@ -330,3 +332,14 @@ class CustomerDetailView(APIView):
         customer = get_object_or_404(Customer, pk=pk)
         detail = analysis.find_customer_detail(_analysis_filter(request), customer)
         return Response(CustomerDetailSerializer(detail).data)
+
+
+class DriverDetailView(APIView):
+    """분석 · 기사 상세(설계서 21). 기사 상세 권한이 있어야 본다. 퇴사한 기사도 본다."""
+
+    permission_classes = [require_permission("logbook.view_driver_detail")]
+
+    def get(self, request, pk):
+        driver = get_object_or_404(get_user_model(), pk=pk)
+        detail = analysis.find_driver_detail(_analysis_filter(request), driver)
+        return Response(DriverDetailSerializer(detail).data)

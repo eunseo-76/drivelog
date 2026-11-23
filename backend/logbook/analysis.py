@@ -149,6 +149,17 @@ class DriverRow:
     work_seconds: float = 0
     time: TimeBreakdown = field(default_factory=TimeBreakdown)
 
+    def add_shift(self, shift, loaded=None):
+        """근무 하나를 더한다. 근무한 날·회차·인수·인계는 따로 센다."""
+        self.shift_count += 1
+        if shift.shift_type == ShiftType.DAY:
+            self.day_shift_count += 1
+        else:
+            self.night_shift_count += 1
+        if shift.ended_at is not None:
+            self.work_seconds += (shift.ended_at - shift.started_at).total_seconds()
+            self.time.add(find_time_breakdown(shift, loaded))
+
 
 def find_driver_analysis(f):
     """기사별 근무 시간과 그 나눔, 근무한 날, 회차, 인수·인계. 근무 시간 많은 순."""
@@ -165,15 +176,8 @@ def find_driver_analysis(f):
     days = {}
     for shift in shifts:
         row = rows.setdefault(shift.driver_id, DriverRow(driver=shift.driver))
-        row.shift_count += 1
-        if shift.shift_type == ShiftType.DAY:
-            row.day_shift_count += 1
-        else:
-            row.night_shift_count += 1
+        row.add_shift(shift)
         days.setdefault(shift.driver_id, set()).add(shift.work_date)
-        if shift.ended_at is not None:
-            row.work_seconds += (shift.ended_at - shift.started_at).total_seconds()
-            row.time.add(find_time_breakdown(shift))
     for driver_id, row in rows.items():
         row.work_days = len(days[driver_id])
         row.run_count = runs.get(driver_id, 0)
@@ -181,12 +185,14 @@ def find_driver_analysis(f):
     return sorted(rows.values(), key=lambda row: row.work_seconds, reverse=True)
 
 
-def find_time_breakdown(shift):
+def find_time_breakdown(shift, loaded=None):
     """끝난 근무 하나의 시간을 주행·공차·체류·기지 대기로 나눈다.
 
     첫 정차 전은 기지에서 시작하므로 기지 대기. 실린 물건은 앞 근무에서 넘어온 것도 본다.
+    loaded는 미리 구한 _loaded_windows가 있으면 넘긴다.
     """
-    loaded = _loaded_windows(shift)
+    if loaded is None:
+        loaded = _loaded_windows(shift)
     result = TimeBreakdown()
     for kind, start, end in _segments(shift):
         seconds = _seconds(start, end)
@@ -445,3 +451,84 @@ def _item_rows(events, cargos):
         ItemRow(name=key, cargo_event_count=count, qty=qty[key], unit=units.get(key, ""))
         for key, count in counts.most_common()
     ]
+
+
+def _odometer_km(shift):
+    """끝난 근무의 계기판 km. 진행 중이면 None."""
+    if shift.ended_at is None or shift.end_km is None:
+        return None
+    return shift.end_km - shift.start_km
+
+
+@dataclass
+class DailyCounts:
+    """근무 날짜 하나의 회차, 인수·인계, 계기판 km."""
+
+    run_count: int = 0
+    cargo_event_count: int = 0
+    km: int = 0
+
+
+@dataclass(frozen=True)
+class ShiftLine:
+    """기사 상세의 근무 한 줄. runs는 회차 (시작, 끝) 목록, handed_over는 물건 넘김."""
+
+    shift: Shift
+    run_count: int
+    cargo_event_count: int
+    km: int | None
+    handed_over: bool
+    runs: list
+
+
+@dataclass
+class DriverDetail(DriverRow):
+    """기사 상세(설계서 21): 기사 탭 숫자 + km, 날짜별, 근무 목록(최근 순)."""
+
+    km: int = 0
+    daily: dict = field(default_factory=dict)
+    shifts: list[ShiftLine] = field(default_factory=list)
+
+
+def find_driver_detail(f, driver):
+    """한 기사의 근무 시간과 나눔, km, 날짜별 회차·인수·인계·km, 근무 목록."""
+    shifts = list(
+        find_period_shifts(f)
+        .filter(driver=driver)
+        .select_related("vehicle")
+        .order_by("-started_at")
+    )
+    runs = {}
+    for run in Run.objects.filter(shift__in=shifts).order_by("started_at"):
+        runs.setdefault(run.shift_id, []).append((run.started_at, run.ended_at))
+    events = dict(
+        CargoEvent.objects.filter(stop__shift__in=shifts)
+        .values_list("stop__shift")
+        .annotate(n=Count("pk"))
+    )
+    detail = DriverDetail(driver=driver)
+    for shift in shifts:
+        loaded = _loaded_windows(shift) if shift.ended_at is not None else None
+        detail.add_shift(shift, loaded)
+        km = _odometer_km(shift)
+        run_count = len(runs.get(shift.pk, []))
+        event_count = events.get(shift.pk, 0)
+        day = detail.daily.setdefault(shift.work_date, DailyCounts())
+        day.run_count += run_count
+        day.cargo_event_count += event_count
+        day.km += km or 0
+        detail.km += km or 0
+        detail.shifts.append(
+            ShiftLine(
+                shift=shift,
+                run_count=run_count,
+                cargo_event_count=event_count,
+                km=km,
+                handed_over=loaded is not None and _is_loaded(loaded, shift.ended_at),
+                runs=runs.get(shift.pk, []),
+            )
+        )
+    detail.work_days = len(detail.daily)
+    detail.run_count = sum(d.run_count for d in detail.daily.values())
+    detail.cargo_event_count = sum(d.cargo_event_count for d in detail.daily.values())
+    return detail

@@ -463,8 +463,7 @@ class VehicleRowSerializer(serializers.Serializer):
     drivers = DriverKmSerializer(many=True)
 
     def get_vehicle(self, row):
-        vehicle = row.vehicle
-        return {"id": vehicle.pk, "name": f"{vehicle.model_name} {vehicle.name}".strip()}
+        return AnalysisVehicleSerializer(row.vehicle).data
 
 
 class AnalysisPlaceSerializer(serializers.ModelSerializer):
@@ -518,3 +517,60 @@ class CustomerDetailSerializer(serializers.Serializer):
 
     def get_daily(self, detail):
         return [{"date": day, "cargo_event_count": count} for day, count in detail.daily]
+
+
+class AnalysisVehicleSerializer(serializers.ModelSerializer):
+    """분석에 보이는 차량: id와 "차종 이름"."""
+
+    name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Vehicle
+        fields = ["id", "name"]
+
+    def get_name(self, vehicle):
+        return f"{vehicle.model_name} {vehicle.name}".strip()
+
+
+class ShiftLineSerializer(serializers.Serializer):
+    """기사 상세의 근무 한 줄. km는 진행 중이면 null."""
+
+    id = serializers.UUIDField(source="shift.pk")
+    work_date = serializers.DateField(source="shift.work_date")
+    shift_type = serializers.CharField(source="shift.shift_type")
+    vehicle = AnalysisVehicleSerializer(source="shift.vehicle")
+    started_at = serializers.DateTimeField(source="shift.started_at")
+    ended_at = serializers.DateTimeField(source="shift.ended_at", allow_null=True)
+    run_count = serializers.IntegerField()
+    cargo_event_count = serializers.IntegerField()
+    km = serializers.IntegerField(allow_null=True)
+    handed_over = serializers.BooleanField()
+    runs = serializers.SerializerMethodField()
+
+    def get_runs(self, line):
+        return [
+            {
+                "started_at": serializers.DateTimeField().to_representation(start),
+                "ended_at": end and serializers.DateTimeField().to_representation(end),
+            }
+            for start, end in line.runs
+        ]
+
+
+class DriverDetailSerializer(DriverRowSerializer):
+    """기사 상세(설계서 21) 응답. 시간은 분, km는 끝난 근무의 계기판 km."""
+
+    km = serializers.IntegerField()
+    daily = serializers.SerializerMethodField()
+    shifts = ShiftLineSerializer(many=True)
+
+    def get_daily(self, detail):
+        return [
+            {
+                "date": day,
+                "run_count": counts.run_count,
+                "cargo_event_count": counts.cargo_event_count,
+                "km": counts.km,
+            }
+            for day, counts in sorted(detail.daily.items())
+        ]
