@@ -7,6 +7,7 @@ from rest_framework.test import APIClient
 from logbook.analysis import (
     AnalysisFilter,
     find_customer_analysis,
+    find_customer_detail,
     find_driver_analysis,
     find_time_breakdown,
     find_vehicle_analysis,
@@ -269,3 +270,65 @@ def test_뷰어는_차량_분석을_본다(viewer, october_shift):
     assert row["drivers"] == [
         {"driver": {"id": str(october_shift.driver_id), "name": "김기사"}, "km": 100}
     ]
+
+
+@pytest.mark.django_db
+def test_고객사_상세_요약(october_shift, masters):
+    kp = find_customer_detail(OCTOBER, masters["kp"])
+    ssi = find_customer_detail(OCTOBER, masters["ssi"])
+
+    assert (kp.cargo_event_count, kp.product_lots, kp.other_qty) == (4, 8, [])
+    assert (ssi.product_lots, ssi.other_qty) == (0, [("제판", "종", 2)])
+    # KP는 9:20–9:30만 실려 있었고, SSI 제판은 9:20–9:30과 9:40–10:00 실려 있었다
+    assert (kp.loaded_seconds, ssi.loaded_seconds) == (10 * 60, 30 * 60)
+    assert ssi.daily == [(date(2026, 10, 15), 2)]
+
+
+@pytest.mark.django_db
+def test_고객사_상세_도착한_곳과_품목(october_shift, masters):
+    kp = find_customer_detail(OCTOBER, masters["kp"])
+
+    [tera] = kp.destinations
+    assert (tera.place.short_name, tera.count, tera.lots) == ("테라", 2, 8)
+    assert [(o.place.short_name, o.count, o.lots) for o in tera.origins] == [("TLB", 2, 8)]
+    items = {(i.name, i.cargo_event_count, i.qty, i.unit) for i in kp.items}
+    assert items == {("제품 (HE)", 2, 5, "LOT"), ("제품 (기타)", 2, 3, "LOT")}
+
+
+@pytest.mark.django_db
+def test_일부_인계는_내린_곳마다_한_번(make_shift, masters, record, driver):
+    stop, pick_up, drop_off = record
+    m = masters
+    shift = make_shift(at(8), at(18))
+    tlb = stop(shift, m["tlb"], at(9), at(9, 10))
+    cargo = pick_up(tlb, customer=m["kp"], item_type=m["product"], lot_count=5)
+    tera = stop(shift, m["tera"], at(9, 30), at(9, 40))
+    CargoEvent.objects.create(
+        cargo=cargo,
+        stop=tera,
+        kind=CargoEventKind.PARTIAL_DROPOFF,
+        lot_count=2,
+        recorded_at=at(9, 30),
+        created_by=driver,
+    )
+    base = stop(shift, m["base"], at(10), at(10, 5))
+    drop_off(base, cargo)
+
+    rows = find_customer_detail(OCTOBER, m["kp"]).destinations
+
+    assert sorted((d.place.short_name, d.count, d.lots) for d in rows) == [
+        ("NPT", 1, 3),
+        ("테라", 1, 2),
+    ]
+
+
+@pytest.mark.django_db
+def test_뷰어는_고객사_상세를_본다(viewer, october_shift, masters):
+    url = f"/api/v1/analysis/customers/{masters['ssi'].pk}/?start=2026-10-01&end=2026-10-31"
+    response = _client(viewer).get(url)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["cargo_event_count"], body["loaded_minutes"]) == (2, 30)
+    assert body["destinations"][0]["place"]["short_name"] == "NPT"
+    assert body["daily"] == [{"date": "2026-10-15", "cargo_event_count": 2}]

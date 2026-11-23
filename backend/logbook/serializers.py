@@ -465,3 +465,56 @@ class VehicleRowSerializer(serializers.Serializer):
     def get_vehicle(self, row):
         vehicle = row.vehicle
         return {"id": vehicle.pk, "name": f"{vehicle.model_name} {vehicle.name}".strip()}
+
+
+class AnalysisPlaceSerializer(serializers.ModelSerializer):
+    """분석에 보이는 거래처. 사용 중지된 곳도 이름이 보이게 함께 준다."""
+
+    class Meta:
+        model = Place
+        fields = ["id", "short_name"]
+
+
+class RouteSerializer(serializers.Serializer):
+    """출발지 하나의 옮긴 횟수와 LOT."""
+
+    place = AnalysisPlaceSerializer()
+    count = serializers.IntegerField()
+    lots = serializers.IntegerField()
+
+
+class DestinationSerializer(RouteSerializer):
+    """도착한 곳 하나와 출발지별 숫자."""
+
+    origins = RouteSerializer(many=True)
+
+
+class ItemRowSerializer(serializers.Serializer):
+    """품목(공정) 한 줄."""
+
+    name = serializers.CharField()
+    cargo_event_count = serializers.IntegerField()
+    qty = serializers.IntegerField()
+    unit = serializers.CharField()
+
+
+class CustomerDetailSerializer(serializers.Serializer):
+    """고객사 상세(설계서 18) 응답. 시간은 분."""
+
+    customer = AnalysisCustomerSerializer()
+    cargo_event_count = serializers.IntegerField()
+    product_lots = serializers.IntegerField()
+    other_qty = serializers.SerializerMethodField()
+    loaded_minutes = serializers.SerializerMethodField()
+    daily = serializers.SerializerMethodField()
+    destinations = DestinationSerializer(many=True)
+    items = ItemRowSerializer(many=True)
+
+    def get_other_qty(self, detail):
+        return [{"item": item, "unit": unit, "qty": qty} for item, unit, qty in detail.other_qty]
+
+    def get_loaded_minutes(self, detail):
+        return _minutes(detail.loaded_seconds)
+
+    def get_daily(self, detail):
+        return [{"date": day, "cargo_event_count": count} for day, count in detail.daily]

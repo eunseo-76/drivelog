@@ -8,7 +8,7 @@ from django.db.models import Count, Exists, OuterRef, Sum
 
 from logbook.models import CargoEvent, CargoEventKind, Run, Shift, ShiftType, Stop
 from logbook.queries import find_picked_up_cargos, find_product_lots
-from masters.models import Customer, Vehicle
+from masters.models import Customer, Place, Vehicle
 
 TOP_ITEMS = 3
 
@@ -188,54 +188,64 @@ def find_time_breakdown(shift):
     """
     loaded = _loaded_windows(shift)
     result = TimeBreakdown()
-    stops = Stop.objects.filter(shift=shift).select_related("place").order_by("arrived_at")
-    moving_since = None
-    previous = shift.started_at
-    for stop in stops:
-        gap = _seconds(previous, stop.arrived_at)
-        if moving_since is None:
-            result.base_wait += gap
-        elif _is_loaded(loaded, moving_since):
-            result.drive += gap
+    for kind, start, end in _segments(shift):
+        seconds = _seconds(start, end)
+        if kind == _BASE_WAIT:
+            result.base_wait += seconds
+        elif kind == _STAY:
+            result.stay += seconds
+        elif _is_loaded(loaded, start):
+            result.drive += seconds
         else:
-            result.empty += gap
-        departed = stop.departed_at or shift.ended_at
-        stay = _seconds(stop.arrived_at, departed)
-        if stop.place.is_base:
-            result.base_wait += stay
-        else:
-            result.stay += stay
-        moving_since = previous = departed
-    tail = _seconds(previous, shift.ended_at)
-    if moving_since is None:
-        result.base_wait += tail
-    elif _is_loaded(loaded, moving_since):
-        result.drive += tail
-    else:
-        result.empty += tail
+            result.empty += seconds
     return result
+
+
+def _loaded_seconds(shift, customer):
+    """끝난 근무 하나에서 이 고객사 물건이 실린 채 달린 시간(초). 다른 고객사와 같이 실려도 센다."""
+    loaded = _loaded_windows(shift, customer)
+    return sum(
+        _seconds(start, end)
+        for kind, start, end in _segments(shift)
+        if kind == _MOVE and _is_loaded(loaded, start)
+    )
+
+
+_BASE_WAIT, _STAY, _MOVE = "base_wait", "stay", "move"
+
+
+def _segments(shift):
+    """끝난 근무를 시간순 조각 (종류, 시작, 끝)으로 나눈다. 첫 정차 전은 기지 대기."""
+    previous = shift.started_at
+    moving = False
+    stops = Stop.objects.filter(shift=shift).select_related("place").order_by("arrived_at")
+    for stop in stops:
+        yield (_MOVE if moving else _BASE_WAIT), previous, stop.arrived_at
+        departed = stop.departed_at or shift.ended_at
+        yield (_BASE_WAIT if stop.place.is_base else _STAY), stop.arrived_at, departed
+        previous, moving = departed, True
+    yield (_MOVE if moving else _BASE_WAIT), previous, shift.ended_at
 
 
 def _seconds(start, end):
     return max((end - start).total_seconds(), 0)
 
 
-def _loaded_windows(shift):
-    """이 근무 동안 차에 실려 있던 물건의 (인수 시각, 전부 인계 시각 또는 None)."""
+def _loaded_windows(shift, customer=None):
+    """이 근무 동안 차에 실려 있던 물건(고객사를 주면 그 고객사 것만)의 (인수 시각, 전부 인계 시각 또는 None)."""
     dropped_before = CargoEvent.objects.filter(
         cargo=OuterRef("cargo"),
         kind=CargoEventKind.DROPOFF,
         recorded_at__lte=shift.started_at,
     )
-    picked = dict(
-        CargoEvent.objects.filter(
-            kind=CargoEventKind.PICKUP,
-            stop__shift__vehicle=shift.vehicle_id,
-            recorded_at__lt=shift.ended_at,
-        )
-        .exclude(Exists(dropped_before))
-        .values_list("cargo", "recorded_at")
-    )
+    pickups = CargoEvent.objects.filter(
+        kind=CargoEventKind.PICKUP,
+        stop__shift__vehicle=shift.vehicle_id,
+        recorded_at__lt=shift.ended_at,
+    ).exclude(Exists(dropped_before))
+    if customer is not None:
+        pickups = pickups.filter(cargo__customer=customer)
+    picked = dict(pickups.values_list("cargo", "recorded_at"))
     dropped = dict(
         CargoEvent.objects.filter(cargo__in=picked.keys(), kind=CargoEventKind.DROPOFF).values_list(
             "cargo", "recorded_at"
@@ -294,3 +304,144 @@ def find_vehicle_analysis(f):
         row.run_count = runs.get(vehicle_id, 0)
         row.drivers = sorted(by_driver[vehicle_id].values(), key=lambda d: d.km, reverse=True)
     return sorted(rows.values(), key=lambda row: row.km, reverse=True)
+
+
+DROPOFF_KINDS = [CargoEventKind.DROPOFF, CargoEventKind.PARTIAL_DROPOFF]
+
+
+@dataclass
+class Route:
+    """출발지 → 도착지 하나의 옮긴 횟수(인계 횟수)와 그때 내린 제품 LOT."""
+
+    place: Place
+    count: int = 0
+    lots: int = 0
+
+
+@dataclass
+class Destination(Route):
+    """도착한 곳 하나. origins는 출발지별, 옮긴 횟수 많은 순."""
+
+    origins: list[Route] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class ItemRow:
+    """품목(공정) 한 줄: 인수·인계 수와 수량(제품은 LOT, 그 밖은 품목 단위)."""
+
+    name: str
+    cargo_event_count: int
+    qty: int
+    unit: str
+
+
+@dataclass(frozen=True)
+class CustomerDetail:
+    """고객사 상세(설계서 18): 요약 + 보낸 곳·품목."""
+
+    customer: Customer
+    cargo_event_count: int
+    product_lots: int
+    other_qty: list[tuple[str, str, int]]
+    loaded_seconds: float
+    daily: list[tuple[date, int]]
+    destinations: list[Destination]
+    items: list[ItemRow]
+
+
+def find_customer_detail(f, customer):
+    """한 고객사의 인수·인계, 수량, 싣고 달린 시간, 날짜별 인수·인계, 도착한 곳, 품목·공정별 숫자."""
+    shifts = find_period_shifts(f)
+    events = CargoEvent.objects.filter(stop__shift__in=shifts, cargo__customer=customer)
+    cargos = find_picked_up_cargos(shifts).filter(customer=customer)
+    lots = cargos.filter(item_type__is_product=True).aggregate(n=Sum("lot_count"))["n"]
+    other_qty = (
+        cargos.filter(item_type__is_product=False, qty__isnull=False)
+        .values_list("item_type__name", "item_type__unit")
+        .annotate(n=Sum("qty"))
+        .order_by("-n")
+    )
+    daily = (
+        events.values_list("stop__shift__work_date")
+        .annotate(n=Count("pk"))
+        .order_by("stop__shift__work_date")
+    )
+    ended = shifts.filter(ended_at__isnull=False)
+    return CustomerDetail(
+        customer=customer,
+        cargo_event_count=events.count(),
+        product_lots=lots or 0,
+        other_qty=list(other_qty),
+        loaded_seconds=sum(_loaded_seconds(shift, customer) for shift in ended),
+        daily=list(daily),
+        destinations=_destinations(events.filter(kind__in=DROPOFF_KINDS)),
+        items=_item_rows(events, cargos),
+    )
+
+
+def _destinations(dropoffs):
+    """인계마다 출발지(인수한 곳) → 도착지(인계한 곳)로 묶는다. 많이 옮긴 곳 순."""
+    dropoffs = list(dropoffs.select_related("stop__place", "cargo__item_type"))
+    cargo_ids = {event.cargo_id for event in dropoffs}
+    origin_of = dict(
+        CargoEvent.objects.filter(cargo__in=cargo_ids, kind=CargoEventKind.PICKUP).values_list(
+            "cargo", "stop__place"
+        )
+    )
+    partial_lots = dict(
+        CargoEvent.objects.filter(cargo__in=cargo_ids, kind=CargoEventKind.PARTIAL_DROPOFF)
+        .values_list("cargo")
+        .annotate(n=Sum("lot_count"))
+    )
+    places = Place.objects.in_bulk(set(origin_of.values()))
+    found = {}
+    for event in dropoffs:
+        lots = _dropped_lots(event, partial_lots.get(event.cargo_id) or 0)
+        destination = found.setdefault(event.stop.place_id, Destination(place=event.stop.place))
+        destination.count += 1
+        destination.lots += lots
+        origin_id = origin_of.get(event.cargo_id)
+        if origin_id is None:
+            continue
+        origin = next((r for r in destination.origins if r.place.pk == origin_id), None)
+        if origin is None:
+            origin = Route(place=places[origin_id])
+            destination.origins.append(origin)
+        origin.count += 1
+        origin.lots += lots
+    rows = sorted(found.values(), key=lambda d: d.count, reverse=True)
+    for row in rows:
+        row.origins.sort(key=lambda r: r.count, reverse=True)
+    return rows
+
+
+def _dropped_lots(event, partial_total):
+    """이 인계로 내린 제품 LOT. 일부 인계는 적힌 값, 전부 인계는 남은 LOT."""
+    cargo = event.cargo
+    if not cargo.item_type.is_product:
+        return 0
+    if event.kind == CargoEventKind.PARTIAL_DROPOFF:
+        return event.lot_count or 0
+    return max((cargo.lot_count or 0) - partial_total, 0)
+
+
+def _item_name(item, process, is_product):
+    """제품은 '제품 (HE)', 공정이 없으면 '제품 (기타)'. 그 밖은 품목 이름."""
+    return f"{item} ({process or '기타'})" if is_product else item
+
+
+def _item_rows(events, cargos):
+    """품목(공정)별 인수·인계 수와 수량. 인수·인계 많은 순."""
+    keys = ("item_type__name", "process__name", "item_type__is_product")
+    counts = Counter(_item_name(*row) for row in events.values_list(*(f"cargo__{k}" for k in keys)))
+    qty = Counter()
+    units = {}
+    rows = cargos.values_list(*keys, "item_type__unit", "lot_count", "qty")
+    for item, process, is_product, unit, lot_count, amount in rows:
+        key = _item_name(item, process, is_product)
+        units[key] = "LOT" if is_product else unit
+        qty[key] += (lot_count if is_product else amount) or 0
+    return [
+        ItemRow(name=key, cargo_event_count=count, qty=qty[key], unit=units.get(key, ""))
+        for key, count in counts.most_common()
+    ]

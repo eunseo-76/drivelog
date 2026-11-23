@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 
 from core.permissions import require_permission
 from logbook import analysis, queries
-from masters.models import Vehicle
+from masters.models import Customer, Vehicle
 
 from . import services
 from .models import Cargo, CargoEvent, CargoEventKind, Run, Shift, Stop
@@ -24,6 +24,7 @@ from .serializers import (
     CargoPickUpInput,
     CargoSerializer,
     CustomerAnalysisSerializer,
+    CustomerDetailSerializer,
     DriverRowSerializer,
     RunSerializer,
     ShiftEditInput,
@@ -318,3 +319,14 @@ class VehicleAnalysisView(APIView):
     def get(self, request):
         rows = analysis.find_vehicle_analysis(_analysis_filter(request))
         return Response({"vehicles": VehicleRowSerializer(rows, many=True).data})
+
+
+class CustomerDetailView(APIView):
+    """분석 · 고객사 상세(설계서 18). 사용 중지된 고객사도 본다."""
+
+    permission_classes = [require_permission("logbook.view_analysis")]
+
+    def get(self, request, pk):
+        customer = get_object_or_404(Customer, pk=pk)
+        detail = analysis.find_customer_detail(_analysis_filter(request), customer)
+        return Response(CustomerDetailSerializer(detail).data)
