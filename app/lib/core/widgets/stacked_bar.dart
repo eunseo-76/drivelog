@@ -9,9 +9,10 @@ typedef BarPart = ({String label, int value, BarColors colors, bool hatched});
 
 /// 값에 비례해 나눈 가로 막대(설계서 16, 17). 0인 칸은 뺀다.
 class StackedBar extends StatelessWidget {
-  const StackedBar({super.key, required this.parts});
+  const StackedBar({super.key, required this.parts, this.height = 24});
 
   final List<BarPart> parts;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +23,7 @@ class StackedBar extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(6),
       child: SizedBox(
-        height: 24,
+        height: height,
         child: Row(
           children: [
             for (final (index, part) in shown.indexed) ...[
@@ -47,7 +48,7 @@ class _Part extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: part.hatched ? const _HatchPainter() : null,
+      painter: part.hatched ? const HatchPainter() : null,
       child: Container(
         alignment: Alignment.center,
         color: part.hatched ? null : part.colors.bg,
@@ -68,8 +69,8 @@ class _Part extends StatelessWidget {
 }
 
 /// 빗금 칸: 공차 회색 바탕 + 흰 빗금(135°, 3px 간격).
-class _HatchPainter extends CustomPainter {
-  const _HatchPainter();
+class HatchPainter extends CustomPainter {
+  const HatchPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -89,7 +90,7 @@ class _HatchPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_HatchPainter oldDelegate) => false;
+  bool shouldRepaint(HatchPainter oldDelegate) => false;
 }
 
 /// 막대 아래 범례: "● 김기사 303km" 여러 개.

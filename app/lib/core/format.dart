@@ -20,3 +20,9 @@ String shiftTypeLabel(String shiftType) => shiftType == 'day' ? '주간' : '야�
 /// 분을 화면 글자로. 1시간 미만이면 "45분", 아니면 반올림한 "19시간".
 String formatDuration(int minutes) =>
     minutes < 60 ? '$minutes분' : '${formatNumber((minutes / 60).round())}시간';
+
+const _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
+
+/// "11/13 (금)".
+String formatMonthDay(DateTime date) =>
+    '${date.month}/${date.day} (${_weekdays[date.weekday - 1]})';

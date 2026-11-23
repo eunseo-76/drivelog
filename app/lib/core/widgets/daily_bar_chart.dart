@@ -11,6 +11,7 @@ class DailyBarChart extends StatelessWidget {
     required this.values,
     required this.color,
     this.maxDays = 31,
+    this.barHeight = 64,
   });
 
   final DateTime start;
@@ -18,8 +19,7 @@ class DailyBarChart extends StatelessWidget {
   final Map<DateTime, int> values;
   final Color color;
   final int maxDays;
-
-  static const _barHeight = 64.0;
+  final double barHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +45,7 @@ class DailyBarChart extends StatelessWidget {
               value: values[day] ?? 0,
               fraction: max == 0 ? 0 : (values[day] ?? 0) / max,
               color: color,
-              barHeight: _barHeight,
+              barHeight: barHeight,
             ),
           ),
         ],

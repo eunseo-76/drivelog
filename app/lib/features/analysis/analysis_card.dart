@@ -17,29 +17,57 @@ class AnalysisTotalLine extends StatelessWidget {
 }
 
 /// 기사·차량 카드 틀: 테두리 상자 안에 굵은 제목과 줄들을 10 간격으로.
+/// [onTap]이 있으면 제목 오른쪽에 ›, 누르면 상세.
 class AnalysisCard extends StatelessWidget {
-  const AnalysisCard({super.key, required this.title, required this.children});
+  const AnalysisCard({
+    super.key,
+    required this.title,
+    required this.children,
+    this.onTap,
+  });
 
   final String title;
   final List<Widget> children;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        border: Border.all(color: AppColors.fillStrong),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-          for (final child in children) ...[const SizedBox(height: 10), child],
-        ],
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.fillStrong),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (onTap != null)
+                  const Text(
+                    '›',
+                    style: TextStyle(fontSize: 18, color: AppColors.textMuted),
+                  ),
+              ],
+            ),
+            for (final child in children) ...[
+              const SizedBox(height: 10),
+              child,
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -120,6 +148,57 @@ class AnalysisSectionTitle extends StatelessWidget {
     return Text(
       text,
       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+    );
+  }
+}
+
+/// 위아래 선 사이 숫자 칸 줄(설계서 21): "98 / 회차"가 칸마다, 칸 사이 세로선.
+class StatStrip extends StatelessWidget {
+  const StatStrip({super.key, required this.items});
+
+  final List<({String value, String label})> items;
+
+  @override
+  Widget build(BuildContext context) {
+    const line = BorderSide(color: AppColors.divider);
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(top: line, bottom: line),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, item) in items.indexed)
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    border: index == 0 ? null : const Border(left: line),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        item.value,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        item.label,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -76,6 +76,22 @@ class AnalysisRepository {
     }
   }
 
+  /// 기사 상세: 근무 시간과 나눔, km, 날짜별, 근무 목록.
+  Future<DriverDetail> fetchDriverDetail(
+    String driverId,
+    AnalysisFilter filter,
+  ) async {
+    try {
+      final response = await _dio.get(
+        'analysis/drivers/$driverId/',
+        queryParameters: _query(filter),
+      );
+      return DriverDetail.fromJson(response.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
+
   Map<String, String> _query(AnalysisFilter filter) => {
     'start': _day.format(filter.period.start),
     'end': _day.format(filter.period.end),
@@ -114,4 +130,12 @@ final customerDetailProvider = FutureProvider.autoDispose
       (ref, key) => ref
           .watch(analysisRepositoryProvider)
           .fetchCustomerDetail(key.customerId, key.filter),
+    );
+
+/// 조건별 기사 상세. 화면을 떠나면 버린다.
+final driverDetailProvider = FutureProvider.autoDispose
+    .family<DriverDetail, ({String driverId, AnalysisFilter filter})>(
+      (ref, key) => ref
+          .watch(analysisRepositoryProvider)
+          .fetchDriverDetail(key.driverId, key.filter),
     );

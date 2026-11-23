@@ -1,7 +1,5 @@
 import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/widgets/customer_chip.dart';
-import 'package:drivelog/core/widgets/daily_bar_chart.dart';
-import 'package:drivelog/features/analysis/analysis_card.dart';
 import 'package:drivelog/features/analysis/analysis_detail_header.dart';
 import 'package:drivelog/features/analysis/analysis_filter.dart';
 import 'package:drivelog/features/analysis/analysis_header.dart';
@@ -9,12 +7,10 @@ import 'package:drivelog/features/analysis/analysis_models.dart';
 import 'package:drivelog/features/analysis/analysis_repository.dart';
 import 'package:drivelog/features/analysis/analysis_tab_body.dart';
 import 'package:drivelog/features/analysis/customer_routes.dart';
+import 'package:drivelog/features/analysis/daily_chart_section.dart';
 import 'package:drivelog/features/analysis/summary_cards.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-/// 날짜별 그래프를 그리는 가장 긴 기간(일). 더 길면 막대가 너무 가늘어서 숨긴다.
-const _maxChartDays = 31;
 
 /// 고객사 상세(설계서 18). 하위 탭: 요약, 보낸 곳·품목. 기간·차량은 분석 화면에서 고른 그대로.
 class CustomerDetailScreen extends ConsumerStatefulWidget {
@@ -102,18 +98,18 @@ class _CustomerDetailScreenState extends ConsumerState<CustomerDetailScreen> {
           ),
         ],
       ),
-      if (periodDays(period) <= _maxChartDays) ...[
-        const SizedBox(height: 18),
-        const AnalysisSectionTitle(text: '일별 인수·인계 건수'),
-        const SizedBox(height: 10),
-        DailyBarChart(
-          start: period.start,
-          end: period.end,
-          values: {for (final d in detail.daily) d.date: d.value},
-          color: customerColors(detail.customer.color).bar,
-          maxDays: _maxChartDays,
-        ),
-      ],
+      const SizedBox(height: 18),
+      DailyChartSection(
+        title: '일별 인수·인계 건수',
+        period: period,
+        series: [
+          (
+            label: '인수·인계',
+            values: {for (final d in detail.daily) d.date: d.value},
+          ),
+        ],
+        color: customerColors(detail.customer.color).bar,
+      ),
     ];
   }
 

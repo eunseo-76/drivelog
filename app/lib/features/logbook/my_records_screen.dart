@@ -152,8 +152,6 @@ class _ShiftRow extends ConsumerWidget {
 
   final ShiftListItem item;
 
-  static const _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final shift = item.shift;
@@ -161,7 +159,7 @@ class _ShiftRow extends ConsumerWidget {
     final vehicle = vehicles.where((v) => v.id == shift.vehicleId).firstOrNull;
     final date = shift.workDate;
     final title = [
-      '${date.month}/${date.day} (${_weekdays[date.weekday - 1]}) '
+      '${formatMonthDay(date)} '
           '${shiftTypeLabel(shift.shiftType)}',
       if (vehicle != null) '${vehicle.modelName} ${vehicle.name}',
     ].join(' · ');

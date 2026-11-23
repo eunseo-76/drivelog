@@ -125,6 +125,14 @@ class DriverRow {
   final int stayMinutes;
   final int baseWaitMinutes;
 
+  /// 시간 나눔 4가지(분).
+  ({int drive, int empty, int stay, int baseWait}) get time => (
+    drive: driveMinutes,
+    empty: emptyMinutes,
+    stay: stayMinutes,
+    baseWait: baseWaitMinutes,
+  );
+
   factory DriverRow.fromJson(Map<String, dynamic> json) {
     final driver = json['driver'] as Map<String, dynamic>;
     return DriverRow(
@@ -278,4 +286,102 @@ class CustomerDetail {
       ],
     );
   }
+}
+
+/// 근무 날짜 하나의 회차, 인수·인계, 계기판 km.
+typedef DailyCounts = ({
+  DateTime date,
+  int runCount,
+  int cargoEventCount,
+  int km,
+});
+
+/// 기사 상세의 근무 한 줄. km는 진행 중이면 null, handedOver는 물건 넘김.
+class ShiftLine {
+  const ShiftLine({
+    required this.id,
+    required this.workDate,
+    required this.shiftType,
+    required this.vehicleName,
+    required this.startedAt,
+    required this.endedAt,
+    required this.runCount,
+    required this.cargoEventCount,
+    required this.km,
+    required this.handedOver,
+    required this.runs,
+  });
+
+  final String id;
+  final DateTime workDate;
+  final String shiftType;
+  final String vehicleName;
+  final DateTime startedAt;
+  final DateTime? endedAt;
+  final int runCount;
+  final int cargoEventCount;
+  final int? km;
+  final bool handedOver;
+  final List<({DateTime start, DateTime? end})> runs;
+
+  factory ShiftLine.fromJson(Map<String, dynamic> json) {
+    DateTime? at(Object? value) =>
+        value is String ? DateTime.parse(value) : null;
+    return ShiftLine(
+      id: json['id'] as String,
+      workDate: DateTime.parse(json['work_date'] as String),
+      shiftType: json['shift_type'] as String,
+      vehicleName: (json['vehicle'] as Map<String, dynamic>)['name'] as String,
+      startedAt: DateTime.parse(json['started_at'] as String),
+      endedAt: at(json['ended_at']),
+      runCount: json['run_count'] as int,
+      cargoEventCount: json['cargo_event_count'] as int,
+      km: json['km'] as int?,
+      handedOver: json['handed_over'] as bool,
+      runs: [
+        for (final run in json['runs'] as List)
+          if (run case {'started_at': final String start})
+            (start: DateTime.parse(start), end: at(run['ended_at'])),
+      ],
+    );
+  }
+}
+
+/// 기사 상세(`GET analysis/drivers/<id>/`, 설계서 21): 기사 탭 숫자 + km, 날짜별, 근무 목록(최근 순).
+class DriverDetail {
+  const DriverDetail({
+    required this.row,
+    required this.km,
+    required this.daily,
+    required this.shifts,
+  });
+
+  final DriverRow row;
+  final int km;
+  final List<DailyCounts> daily;
+  final List<ShiftLine> shifts;
+
+  factory DriverDetail.fromJson(Map<String, dynamic> json) => DriverDetail(
+    row: DriverRow.fromJson(json),
+    km: json['km'] as int,
+    daily: [
+      for (final item in json['daily'] as List)
+        if (item case {
+          'date': final String date,
+          'run_count': final int runs,
+          'cargo_event_count': final int events,
+          'km': final int km,
+        })
+          (
+            date: DateTime.parse(date),
+            runCount: runs,
+            cargoEventCount: events,
+            km: km,
+          ),
+    ],
+    shifts: [
+      for (final item in json['shifts'] as List)
+        ShiftLine.fromJson(item as Map<String, dynamic>),
+    ],
+  );
 }

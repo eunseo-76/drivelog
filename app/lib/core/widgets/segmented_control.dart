@@ -8,33 +8,42 @@ class SegmentedControl extends StatelessWidget {
     required this.labels,
     required this.current,
     required this.onSelect,
+    this.itemWidth,
   });
 
   final List<String> labels;
   final int current;
   final ValueChanged<int> onSelect;
 
+  /// 칸 너비. 있으면 작게(높이 30) 내용만큼, 없으면 줄 전체를 나눈다.
+  final double? itemWidth;
+
   @override
   Widget build(BuildContext context) {
+    final compact = itemWidth != null;
+    Widget cell(Widget child) => compact
+        ? SizedBox(width: itemWidth, child: child)
+        : Expanded(child: child);
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: EdgeInsets.all(compact ? 2 : 3),
       decoration: BoxDecoration(
         color: AppColors.fill,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(compact ? 8 : 10),
       ),
       child: Row(
+        mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
         children: [
           for (final (index, label) in labels.indexed) ...[
-            if (index > 0) const SizedBox(width: 4),
-            Expanded(
-              child: GestureDetector(
+            if (index > 0) SizedBox(width: compact ? 2 : 4),
+            cell(
+              GestureDetector(
                 onTap: () => onSelect(index),
                 child: Container(
-                  height: 36,
+                  height: compact ? 30 : 36,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: index == current ? AppColors.background : null,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(compact ? 6 : 8),
                   ),
                   child: Text(
                     label,

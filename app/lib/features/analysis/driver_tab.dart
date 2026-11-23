@@ -1,14 +1,15 @@
 import 'package:drivelog/core/format.dart';
-import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/stacked_bar.dart';
 import 'package:drivelog/features/analysis/analysis_card.dart';
 import 'package:drivelog/features/analysis/analysis_filter.dart';
 import 'package:drivelog/features/analysis/analysis_models.dart';
 import 'package:drivelog/features/analysis/analysis_repository.dart';
 import 'package:drivelog/features/analysis/analysis_tab_body.dart';
+import 'package:drivelog/features/analysis/time_breakdown_list.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 /// 분석 · 기사 탭(설계서 16): 맨 위 합계 한 줄, 기사 카드. 근무 시간 많은 순.
 class DriverTab extends ConsumerWidget {
@@ -56,13 +57,14 @@ class DriverCard extends ConsumerWidget {
     final me = ref.watch(currentAccountProvider)?.user.id;
     return AnalysisCard(
       title: row.driverId == me ? '대표 (나)' : row.driverName,
+      onTap: () => context.push('/analysis/drivers/${row.driverId}'),
       children: [
         BigNumberLine(
           value: formatNumber(_hours(row.workMinutes)),
           unit: '시간',
           detail: _days(row),
         ),
-        if (row.workMinutes > 0) StackedBar(parts: _parts(row)),
+        if (row.workMinutes > 0) StackedBar(parts: timeBarParts(row.time)),
         CardFootnote(
           text:
               '${formatNumber(row.runCount)}회차 · '
@@ -87,30 +89,3 @@ String _days(DriverRow row) {
       for (final (label, count) in kinds) '$label $count',
   ].join(' · ');
 }
-
-List<BarPart> _parts(DriverRow row) => [
-  (
-    label: '주행',
-    value: row.driveMinutes,
-    colors: AppColors.timeDrive,
-    hatched: false,
-  ),
-  (
-    label: '공차',
-    value: row.emptyMinutes,
-    colors: AppColors.timeEmpty,
-    hatched: true,
-  ),
-  (
-    label: '체류',
-    value: row.stayMinutes,
-    colors: AppColors.timeStay,
-    hatched: false,
-  ),
-  (
-    label: '대기',
-    value: row.baseWaitMinutes,
-    colors: AppColors.timeBaseWait,
-    hatched: false,
-  ),
-];
