@@ -1,4 +1,5 @@
 import 'package:drivelog/core/home_shell.dart';
+import 'package:drivelog/features/analysis/analysis_screen.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/auth/auth_models.dart';
 import 'package:drivelog/features/auth/landing_screen.dart';
@@ -7,7 +8,6 @@ import 'package:drivelog/features/cargo/pickup_screen.dart';
 import 'package:drivelog/features/logbook/my_records_screen.dart';
 import 'package:drivelog/features/logbook/run_detail_screen.dart';
 import 'package:drivelog/features/logbook/shift_runs_screen.dart';
-import 'package:drivelog/features/manage/coming_soon_screen.dart';
 import 'package:drivelog/features/manage/manage_settings_screen.dart';
 import 'package:drivelog/features/manage/owner_runs_screen.dart';
 import 'package:drivelog/features/manage/status_screen.dart';
@@ -70,8 +70,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/analysis',
-                builder: (context, state) =>
-                    const ComingSoonScreen(title: '분석'),
+                builder: (context, state) => const AnalysisScreen(),
               ),
             ],
           ),

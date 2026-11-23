@@ -43,17 +43,35 @@ abstract final class AppColors {
   static const pickupTag = (bg: Color(0xffe6f1fb), text: Color(0xff0c447c));
   static const dropoffTag = (bg: Color(0xff444444), text: Color(0xffffffff));
 
-  /// 고객사 칩 (바탕, 글자). 서버 Customer.color 값과 짝.
-  static const customerRed = (bg: Color(0xfffcebeb), text: Color(0xff791f1f));
+  /// 고객사 색 (칩 바탕, 칩 글자, 분석 막대). 서버 Customer.color 값과 짝.
+  static const customerRed = (
+    bg: Color(0xfffcebeb),
+    text: Color(0xff791f1f),
+    bar: Color(0xffc8413b),
+  );
   static const customerOrange = (
     bg: Color(0xfffaece7),
     text: Color(0xff712b13),
+    bar: Color(0xffd9622b),
   );
-  static const customerGreen = (bg: Color(0xffe1f5ee), text: Color(0xff085041));
+  static const customerGreen = (
+    bg: Color(0xffe1f5ee),
+    text: Color(0xff085041),
+    bar: Color(0xff0f7a5f),
+  );
   static const customerPurple = (
     bg: Color(0xffeeedfe),
     text: Color(0xff3c3489),
+    bar: Color(0xff5b4fc4),
   );
-  static const customerBlue = (bg: Color(0xffe6f1fb), text: Color(0xff0c447c));
-  static const customerGray = (bg: Color(0xfff2f2ef), text: Color(0xff444444));
+  static const customerBlue = (
+    bg: Color(0xffe6f1fb),
+    text: Color(0xff0c447c),
+    bar: Color(0xff2f74c0),
+  );
+  static const customerGray = (
+    bg: Color(0xfff2f2ef),
+    text: Color(0xff444444),
+    bar: Color(0xff8a8a8a),
+  );
 }

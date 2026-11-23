@@ -7,6 +7,8 @@ class PrimaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.height = 60,
+    this.radius = 14,
+    this.fontSize = 18,
   });
 
   final String label;
@@ -14,6 +16,8 @@ class PrimaryButton extends StatelessWidget {
   // null 이면 버튼 회색으로 안 눌리게
   final VoidCallback? onPressed;
   final double height;
+  final double radius;
+  final double fontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -24,9 +28,9 @@ class PrimaryButton extends StatelessWidget {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(radius),
           ),
-          textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          textStyle: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700),
         ),
         child: Text(label),
       ),

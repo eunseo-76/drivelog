@@ -1,5 +1,6 @@
 import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
+import 'package:drivelog/core/widgets/filter_dropdown.dart';
 import 'package:drivelog/core/widgets/stat_row.dart';
 import 'package:drivelog/features/logbook/logbook_models.dart';
 import 'package:drivelog/features/logbook/logbook_repository.dart';
@@ -229,8 +230,9 @@ class _Filters extends ConsumerWidget {
     return Row(
       children: [
         Expanded(
-          child: _FilterDropdown(
-            label: '차량',
+          child: FilterDropdown(
+            button: (value, onTap) =>
+                _FilterBox(label: '차량', value: value, onTap: onTap),
             selected: filter.vehicleId,
             options: [
               (id: null, label: '전체'),
@@ -243,8 +245,9 @@ class _Filters extends ConsumerWidget {
         ),
         const SizedBox(width: 6),
         Expanded(
-          child: _FilterDropdown(
-            label: '기사',
+          child: FilterDropdown(
+            button: (value, onTap) =>
+                _FilterBox(label: '기사', value: value, onTap: onTap),
             selected: filter.driverId,
             options: [
               (id: null, label: '전체'),
@@ -268,81 +271,6 @@ class _Filters extends ConsumerWidget {
 bool _matches(Shift shift, ShiftFilter filter) =>
     (filter.vehicleId == null || filter.vehicleId == shift.vehicleId) &&
     (filter.driverId == null || filter.driverId == shift.driverId);
-
-/// 고를 것 하나. id가 null이면 전체.
-typedef _Option = ({String? id, String label});
-
-/// 차량▼ · 기사▼ 상자. 누르면 바로 아래에 같은 너비의 목록이 펼쳐진다.
-class _FilterDropdown extends StatelessWidget {
-  const _FilterDropdown({
-    required this.label,
-    required this.options,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final String label;
-  final List<_Option> options;
-  final String? selected;
-  final ValueChanged<String?> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final current = options.where((o) => o.id == selected).firstOrNull;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        return MenuAnchor(
-          alignmentOffset: const Offset(0, 4),
-          style: MenuStyle(
-            backgroundColor: const WidgetStatePropertyAll(AppColors.background),
-            elevation: const WidgetStatePropertyAll(0),
-            padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-            minimumSize: WidgetStatePropertyAll(Size(width, 0)),
-            maximumSize: WidgetStatePropertyAll(Size(width, double.infinity)),
-            shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-                side: const BorderSide(color: AppColors.borderSoft),
-              ),
-            ),
-          ),
-          menuChildren: [
-            for (final option in options)
-              MenuItemButton(
-                onPressed: () => onSelected(option.id),
-                style: ButtonStyle(
-                  minimumSize: WidgetStatePropertyAll(Size(width, 44)),
-                  padding: const WidgetStatePropertyAll(
-                    EdgeInsets.symmetric(horizontal: 12),
-                  ),
-                  overlayColor: const WidgetStatePropertyAll(
-                    Colors.transparent,
-                  ),
-                ),
-                child: Text(
-                  option.label,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: AppColors.textPrimary,
-                    fontWeight: option.id == selected
-                        ? FontWeight.w700
-                        : FontWeight.w400,
-                  ),
-                ),
-              ),
-          ],
-          builder: (context, controller, _) => _FilterBox(
-            label: label,
-            value: current?.label ?? '전체',
-            onTap: () =>
-                controller.isOpen ? controller.close() : controller.open(),
-          ),
-        );
-      },
-    );
-  }
-}
 
 /// 테두리 상자: 작은 이름 + 굵은 값 + ▼.
 class _FilterBox extends StatelessWidget {

@@ -1,6 +1,18 @@
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
+/// 서버 Customer.color 값(red, green 등)에 맞는 색 묶음. 모르는 값은 회색.
+CustomerColors customerColors(String color) => switch (color) {
+  'red' => AppColors.customerRed,
+  'orange' => AppColors.customerOrange,
+  'green' => AppColors.customerGreen,
+  'purple' => AppColors.customerPurple,
+  'blue' => AppColors.customerBlue,
+  _ => AppColors.customerGray,
+};
+
+typedef CustomerColors = ({Color bg, Color text, Color bar});
+
 /// 고객사 짧은 이름 칩. [color]는 서버 Customer.color 값(red, green 등).
 class CustomerChip extends StatelessWidget {
   const CustomerChip({super.key, required this.label, required this.color});
@@ -10,14 +22,7 @@ class CustomerChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = switch (color) {
-      'red' => AppColors.customerRed,
-      'orange' => AppColors.customerOrange,
-      'green' => AppColors.customerGreen,
-      'purple' => AppColors.customerPurple,
-      'blue' => AppColors.customerBlue,
-      _ => AppColors.customerGray,
-    };
+    final colors = customerColors(color);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.bg,
