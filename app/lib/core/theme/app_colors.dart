@@ -43,6 +43,12 @@ abstract final class AppColors {
   static const pickupTag = (bg: Color(0xffe6f1fb), text: Color(0xff0c447c));
   static const dropoffTag = (bg: Color(0xff444444), text: Color(0xffffffff));
 
+  /// 근무 시간 막대(분석 · 기사): 칸 색과 그 위 글자 색.
+  static const timeDrive = (bg: Color(0xff2f2f2d), text: Color(0xffffffff));
+  static const timeEmpty = (bg: Color(0xff8e8c85), text: Color(0xffffffff));
+  static const timeStay = (bg: Color(0xffc9c6bc), text: Color(0xff1a1a1a));
+  static const timeBaseWait = (bg: Color(0xffefeeea), text: Color(0xff1a1a1a));
+
   /// 고객사 색 (칩 바탕, 칩 글자, 분석 막대). 서버 Customer.color 값과 짝.
   static const customerRed = (
     bg: Color(0xfffcebeb),

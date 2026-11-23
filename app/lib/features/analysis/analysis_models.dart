@@ -92,3 +92,55 @@ class CustomerAnalysis {
         ],
       );
 }
+
+/// 기사 한 명의 숫자. 시간(분)은 끝난 근무만, 회차·인수·인계는 진행 중인 근무도.
+class DriverRow {
+  const DriverRow({
+    required this.driverId,
+    required this.driverName,
+    required this.shiftCount,
+    required this.dayShiftCount,
+    required this.nightShiftCount,
+    required this.workDays,
+    required this.runCount,
+    required this.cargoEventCount,
+    required this.workMinutes,
+    required this.driveMinutes,
+    required this.emptyMinutes,
+    required this.stayMinutes,
+    required this.baseWaitMinutes,
+  });
+
+  final String driverId;
+  final String driverName;
+  final int shiftCount;
+  final int dayShiftCount;
+  final int nightShiftCount;
+  final int workDays;
+  final int runCount;
+  final int cargoEventCount;
+  final int workMinutes;
+  final int driveMinutes;
+  final int emptyMinutes;
+  final int stayMinutes;
+  final int baseWaitMinutes;
+
+  factory DriverRow.fromJson(Map<String, dynamic> json) {
+    final driver = json['driver'] as Map<String, dynamic>;
+    return DriverRow(
+      driverId: driver['id'] as String,
+      driverName: driver['name'] as String,
+      shiftCount: json['shift_count'] as int,
+      dayShiftCount: json['day_shift_count'] as int,
+      nightShiftCount: json['night_shift_count'] as int,
+      workDays: json['work_days'] as int,
+      runCount: json['run_count'] as int,
+      cargoEventCount: json['cargo_event_count'] as int,
+      workMinutes: json['work_minutes'] as int,
+      driveMinutes: json['drive_minutes'] as int,
+      emptyMinutes: json['empty_minutes'] as int,
+      stayMinutes: json['stay_minutes'] as int,
+      baseWaitMinutes: json['base_wait_minutes'] as int,
+    );
+  }
+}
