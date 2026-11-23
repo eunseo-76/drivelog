@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-from accounts.serializers import display_name
+from accounts.serializers import UserSummarySerializer, display_name
 from core.errors import ErrorCode
 from logbook.queries import ALL_DRIVERS
 from masters.models import Customer, ItemType, Place, Process, Vehicle
@@ -407,3 +407,39 @@ class CustomerAnalysisSerializer(serializers.Serializer):
 
     summary = AnalysisSummarySerializer()
     customers = CustomerRowSerializer(many=True)
+
+
+def _minutes(seconds):
+    return round(seconds / 60)
+
+
+class DriverRowSerializer(serializers.Serializer):
+    """기사 한 명의 숫자. 시간은 분, 끝난 근무만."""
+
+    driver = UserSummarySerializer()
+    shift_count = serializers.IntegerField()
+    day_shift_count = serializers.IntegerField()
+    night_shift_count = serializers.IntegerField()
+    work_days = serializers.IntegerField()
+    run_count = serializers.IntegerField()
+    cargo_event_count = serializers.IntegerField()
+    work_minutes = serializers.SerializerMethodField()
+    drive_minutes = serializers.SerializerMethodField()
+    empty_minutes = serializers.SerializerMethodField()
+    stay_minutes = serializers.SerializerMethodField()
+    base_wait_minutes = serializers.SerializerMethodField()
+
+    def get_work_minutes(self, row):
+        return _minutes(row.work_seconds)
+
+    def get_drive_minutes(self, row):
+        return _minutes(row.time.drive)
+
+    def get_empty_minutes(self, row):
+        return _minutes(row.time.empty)
+
+    def get_stay_minutes(self, row):
+        return _minutes(row.time.stay)
+
+    def get_base_wait_minutes(self, row):
+        return _minutes(row.time.base_wait)

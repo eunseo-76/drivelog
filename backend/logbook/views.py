@@ -24,6 +24,7 @@ from .serializers import (
     CargoPickUpInput,
     CargoSerializer,
     CustomerAnalysisSerializer,
+    DriverRowSerializer,
     RunSerializer,
     ShiftEditInput,
     ShiftEndInput,
@@ -296,3 +297,13 @@ class CustomerAnalysisView(APIView):
     def get(self, request):
         data = analysis.find_customer_analysis(_analysis_filter(request))
         return Response(CustomerAnalysisSerializer(data).data)
+
+
+class DriverAnalysisView(APIView):
+    """분석 · 기사 탭(설계서 16). 기사 상세 권한이 있어야 본다."""
+
+    permission_classes = [require_permission("logbook.view_driver_detail")]
+
+    def get(self, request):
+        rows = analysis.find_driver_analysis(_analysis_filter(request))
+        return Response({"drivers": DriverRowSerializer(rows, many=True).data})

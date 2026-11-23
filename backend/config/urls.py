@@ -8,6 +8,7 @@ from logbook.views import (
     CargoEventViewSet,
     CargoViewSet,
     CustomerAnalysisView,
+    DriverAnalysisView,
     RunViewSet,
     ShiftViewSet,
     StatusView,
@@ -43,5 +44,6 @@ urlpatterns = [
     path("api/v1/auth/logout-all/", LogoutAllView.as_view()),
     path("api/v1/status/", StatusView.as_view()),
     path("api/v1/analysis/customers/", CustomerAnalysisView.as_view()),
+    path("api/v1/analysis/drivers/", DriverAnalysisView.as_view()),
     path("api/v1/", include(router.urls)),
 ]

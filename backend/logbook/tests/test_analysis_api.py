@@ -4,7 +4,12 @@ import pytest
 from django.contrib.auth.models import Group, Permission
 from rest_framework.test import APIClient
 
-from logbook.analysis import AnalysisFilter, find_customer_analysis
+from logbook.analysis import (
+    AnalysisFilter,
+    find_customer_analysis,
+    find_driver_analysis,
+    find_time_breakdown,
+)
 from logbook.models import (
     ArriveSource,
     Cargo,
@@ -166,3 +171,72 @@ def test_끝이_시작보다_앞이면_400(viewer):
 
     assert response.status_code == 400
     assert response.json()["errors"][0]["code"] == "invalid_period"
+
+
+@pytest.fixture
+def owner(django_user_model):
+    user = django_user_model.objects.create_user(username="이대표", password="test")
+    group = Group.objects.create(name="admin")
+    group.permissions.add(
+        *Permission.objects.filter(codename__in=["view_analysis", "view_driver_detail"])
+    )
+    user.groups.add(group)
+    return user
+
+
+def _minutes(breakdown):
+    return tuple(
+        round(seconds / 60)
+        for seconds in (breakdown.drive, breakdown.empty, breakdown.stay, breakdown.base_wait)
+    )
+
+
+@pytest.mark.django_db
+def test_근무_시간을_주행_공차_체류_기지_대기로_나눈다(october_shift):
+    # 8:00 시작 → 9:10 TLB(체류 10) → 9:30 테라(체류 10, KP 인계) → 10:00 기지(대기 5, SSI 인계) → 18:00 종료
+    # 첫 정차 전 70분은 기지 대기, 9:20–9:30·9:40–10:00은 실린 물건 있음, 10:05 이후는 공차
+    assert _minutes(find_time_breakdown(october_shift)) == (30, 475, 20, 75)
+
+
+@pytest.mark.django_db
+def test_앞_근무에서_넘어온_물건도_실린_것으로_본다(make_shift, masters, record):
+    stop, pick_up, _ = record
+    m = masters
+    first = make_shift(at(8), at(9))
+    tlb = stop(first, m["tlb"], at(8, 10), at(8, 20))
+    pick_up(tlb, customer=m["ssi"], item_type=m["plate"], qty=1)
+    second = make_shift(at(8, day=16), at(9, day=16))
+    stop(second, m["tera"], at(8, 30, day=16), at(8, 40, day=16))
+
+    # 8:00–8:30 기지 대기, 테라 체류 10, 8:40–9:00 넘어온 SSI 제판이 실려 있으니 주행
+    assert _minutes(find_time_breakdown(second)) == (20, 0, 10, 30)
+
+
+@pytest.mark.django_db
+def test_기사별_숫자_진행_중인_근무는_시간에서_뺀다(october_shift, make_shift, driver):
+    open_shift = make_shift(at(19, day=20), shift_type="day")
+    Run.objects.create(shift=open_shift, started_at=at(19, 10, day=20), created_by=driver)
+
+    [row] = find_driver_analysis(OCTOBER)
+
+    assert (row.shift_count, row.day_shift_count, row.night_shift_count) == (2, 1, 1)
+    assert (row.work_days, row.run_count, row.cargo_event_count) == (2, 2, 6)
+    assert row.work_seconds == 10 * 3600
+
+
+@pytest.mark.django_db
+def test_대표는_기사_분석을_본다(owner, october_shift):
+    response = _client(owner).get("/api/v1/analysis/drivers/?start=2026-10-01&end=2026-10-31")
+
+    assert response.status_code == 200
+    row = response.json()["drivers"][0]
+    assert row["driver"]["name"] == "김기사"
+    assert (row["work_minutes"], row["drive_minutes"], row["empty_minutes"]) == (600, 30, 475)
+    assert (row["stay_minutes"], row["base_wait_minutes"]) == (20, 75)
+
+
+@pytest.mark.django_db
+def test_뷰어는_기사_분석을_못_본다(viewer):
+    response = _client(viewer).get("/api/v1/analysis/drivers/?start=2026-10-01&end=2026-10-31")
+
+    assert response.status_code == 403
