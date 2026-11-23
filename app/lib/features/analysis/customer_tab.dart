@@ -5,6 +5,7 @@ import 'package:drivelog/core/widgets/segmented_control.dart';
 import 'package:drivelog/features/analysis/analysis_filter.dart';
 import 'package:drivelog/features/analysis/analysis_models.dart';
 import 'package:drivelog/features/analysis/analysis_repository.dart';
+import 'package:drivelog/features/analysis/analysis_tab_body.dart';
 import 'package:drivelog/features/analysis/summary_cards.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,34 +17,22 @@ class CustomerTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filter = ref.watch(analysisFilterProvider);
-    return switch (ref.watch(customerAnalysisProvider(filter))) {
-      AsyncData(:final value) => RefreshIndicator(
-        onRefresh: () => ref.refresh(customerAnalysisProvider(filter).future),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
-          children: [
-            SummaryCards(items: _summaryItems(value.summary)),
+    return AnalysisTabBody(
+      provider: customerAnalysisProvider(filter),
+      builder: (value) => [
+        SummaryCards(items: _summaryItems(value.summary)),
+        const SizedBox(height: 14),
+        if (value.customers.isEmpty)
+          const AnalysisEmpty()
+        else ...[
+          CustomerComparison(rows: value.customers),
+          for (final row in value.customers) ...[
             const SizedBox(height: 14),
-            if (value.customers.isEmpty)
-              const _Empty()
-            else ...[
-              CustomerComparison(rows: value.customers),
-              for (final row in value.customers) ...[
-                const SizedBox(height: 14),
-                CustomerCard(row: row),
-              ],
-            ],
+            CustomerCard(row: row),
           ],
-        ),
-      ),
-      AsyncError() => Center(
-        child: TextButton(
-          onPressed: () => ref.invalidate(customerAnalysisProvider(filter)),
-          child: const Text('분석을 불러오지 못했습니다. 다시 시도'),
-        ),
-      ),
-      _ => const Center(child: CircularProgressIndicator()),
-    };
+        ],
+      ],
+    );
   }
 }
 
@@ -66,20 +55,6 @@ List<SummaryItem> _summaryItems(AnalysisSummary s) {
     ),
     (label: '제품 운반', value: formatNumber(s.productLots), sub: 'LOT'),
   ];
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.only(top: 40),
-      child: Center(
-        child: Text('기록이 없습니다.', style: TextStyle(color: AppColors.textMuted)),
-      ),
-    );
-  }
 }
 
 /// 비교 기준 하나: 이름, 값 꺼내기, 값 글자.
