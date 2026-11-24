@@ -36,3 +36,4 @@ class ErrorCode(StrEnum):
     END_KM_BELOW_START = "end_km_below_start"
     SHIFT_HAS_RECORDS = "shift_has_records"
     EDIT_WINDOW_CLOSED = "edit_window_closed"
+    INVALID_PERIOD = "invalid_period"

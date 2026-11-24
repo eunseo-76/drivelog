@@ -2,7 +2,8 @@
 
 from rest_framework import serializers
 
-from accounts.serializers import display_name
+from accounts.serializers import UserSummarySerializer, display_name
+from core.errors import ErrorCode
 from logbook.queries import ALL_DRIVERS
 from masters.models import Customer, ItemType, Place, Process, Vehicle
 
@@ -348,3 +349,275 @@ class StatusSerializer(serializers.Serializer):
     period = PeriodTotalSerializer()
     previous = PeriodTotalSerializer()
     vehicles = VehicleStatusSerializer(many=True)
+
+
+MAX_ANALYSIS_DAYS = 366
+
+
+class AnalysisQuery(serializers.Serializer):
+    """분석 조건. start·end는 근무 날짜(야간은 시작한 날), vehicle이 없으면 전체."""
+
+    start = serializers.DateField()
+    end = serializers.DateField()
+    vehicle = serializers.PrimaryKeyRelatedField(queryset=Vehicle.objects.all(), required=False)
+
+    def validate(self, attrs):
+        days = (attrs["end"] - attrs["start"]).days
+        if not 0 <= days < MAX_ANALYSIS_DAYS:
+            raise serializers.ValidationError(
+                f"기간은 시작일부터 {MAX_ANALYSIS_DAYS}일 안에서 골라 주세요.",
+                code=ErrorCode.INVALID_PERIOD,
+            )
+        return attrs
+
+
+class AnalysisSummarySerializer(serializers.Serializer):
+    """분석 위쪽 숫자 칸."""
+
+    run_count = serializers.IntegerField()
+    work_days = serializers.IntegerField()
+    cargo_event_count = serializers.IntegerField()
+    product_lots = serializers.IntegerField()
+
+
+class AnalysisCustomerSerializer(serializers.ModelSerializer):
+    """분석에 보이는 고객사. 사용 중지된 고객사도 이름이 보이게 함께 준다."""
+
+    class Meta:
+        model = Customer
+        fields = ["id", "name", "short_name", "color"]
+
+
+class CustomerRowSerializer(serializers.Serializer):
+    """고객사 한 곳의 숫자."""
+
+    customer = AnalysisCustomerSerializer()
+    cargo_event_count = serializers.IntegerField()
+    product_lots = serializers.IntegerField()
+    top_items = serializers.SerializerMethodField()
+    cargo_count = serializers.IntegerField()
+    visit_count = serializers.IntegerField()
+
+    def get_top_items(self, row):
+        return [{"name": name, "count": count} for name, count in row.top_items]
+
+
+class CustomerAnalysisSerializer(serializers.Serializer):
+    """고객사 탭(설계서 14) 응답."""
+
+    summary = AnalysisSummarySerializer()
+    customers = CustomerRowSerializer(many=True)
+
+
+def _minutes(seconds):
+    return round(seconds / 60)
+
+
+class DriverRowSerializer(serializers.Serializer):
+    """기사 한 명의 숫자. 시간은 분, 끝난 근무만."""
+
+    driver = UserSummarySerializer()
+    shift_count = serializers.IntegerField()
+    day_shift_count = serializers.IntegerField()
+    night_shift_count = serializers.IntegerField()
+    work_days = serializers.IntegerField()
+    run_count = serializers.IntegerField()
+    cargo_event_count = serializers.IntegerField()
+    work_minutes = serializers.SerializerMethodField()
+    drive_minutes = serializers.SerializerMethodField()
+    empty_minutes = serializers.SerializerMethodField()
+    stay_minutes = serializers.SerializerMethodField()
+    base_wait_minutes = serializers.SerializerMethodField()
+
+    def get_work_minutes(self, row):
+        return _minutes(row.work_seconds)
+
+    def get_drive_minutes(self, row):
+        return _minutes(row.time.drive)
+
+    def get_empty_minutes(self, row):
+        return _minutes(row.time.empty)
+
+    def get_stay_minutes(self, row):
+        return _minutes(row.time.stay)
+
+    def get_base_wait_minutes(self, row):
+        return _minutes(row.time.base_wait)
+
+
+class DriverKmSerializer(serializers.Serializer):
+    """차 한 대를 기사 한 명이 몬 km."""
+
+    driver = UserSummarySerializer()
+    km = serializers.IntegerField()
+    shift_count = serializers.IntegerField()
+
+
+class VehicleRowSerializer(serializers.Serializer):
+    """차 한 대의 숫자. km는 끝난 근무의 계기판 km."""
+
+    vehicle = serializers.SerializerMethodField()
+    km = serializers.IntegerField()
+    shift_count = serializers.IntegerField()
+    work_days = serializers.IntegerField()
+    run_count = serializers.IntegerField()
+    drivers = DriverKmSerializer(many=True)
+
+    def get_vehicle(self, row):
+        return AnalysisVehicleSerializer(row.vehicle).data
+
+
+class AnalysisPlaceSerializer(serializers.ModelSerializer):
+    """분석에 보이는 거래처. 사용 중지된 곳도 이름이 보이게 함께 준다."""
+
+    class Meta:
+        model = Place
+        fields = ["id", "short_name"]
+
+
+class RouteSerializer(serializers.Serializer):
+    """출발지 하나의 옮긴 횟수와 LOT."""
+
+    place = AnalysisPlaceSerializer()
+    count = serializers.IntegerField()
+    lots = serializers.IntegerField()
+
+
+class DestinationSerializer(RouteSerializer):
+    """도착한 곳 하나와 출발지별 숫자."""
+
+    origins = RouteSerializer(many=True)
+
+
+class ItemRowSerializer(serializers.Serializer):
+    """품목(공정) 한 줄."""
+
+    name = serializers.CharField()
+    cargo_event_count = serializers.IntegerField()
+    qty = serializers.IntegerField()
+    unit = serializers.CharField()
+
+
+class CustomerDetailSerializer(serializers.Serializer):
+    """고객사 상세(설계서 18) 응답. 시간은 분."""
+
+    customer = AnalysisCustomerSerializer()
+    cargo_event_count = serializers.IntegerField()
+    product_lots = serializers.IntegerField()
+    other_qty = serializers.SerializerMethodField()
+    loaded_minutes = serializers.SerializerMethodField()
+    daily = serializers.SerializerMethodField()
+    destinations = DestinationSerializer(many=True)
+    items = ItemRowSerializer(many=True)
+
+    def get_other_qty(self, detail):
+        return [{"item": item, "unit": unit, "qty": qty} for item, unit, qty in detail.other_qty]
+
+    def get_loaded_minutes(self, detail):
+        return _minutes(detail.loaded_seconds)
+
+    def get_daily(self, detail):
+        return [{"date": day, "cargo_event_count": count} for day, count in detail.daily]
+
+
+class AnalysisVehicleSerializer(serializers.ModelSerializer):
+    """분석에 보이는 차량: id와 "차종 이름"."""
+
+    name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Vehicle
+        fields = ["id", "name"]
+
+    def get_name(self, vehicle):
+        return f"{vehicle.model_name} {vehicle.name}".strip()
+
+
+class ShiftLineSerializer(serializers.Serializer):
+    """기사 상세의 근무 한 줄. km는 진행 중이면 null."""
+
+    id = serializers.UUIDField(source="shift.pk")
+    work_date = serializers.DateField(source="shift.work_date")
+    shift_type = serializers.CharField(source="shift.shift_type")
+    vehicle = AnalysisVehicleSerializer(source="shift.vehicle")
+    started_at = serializers.DateTimeField(source="shift.started_at")
+    ended_at = serializers.DateTimeField(source="shift.ended_at", allow_null=True)
+    run_count = serializers.IntegerField()
+    cargo_event_count = serializers.IntegerField()
+    km = serializers.IntegerField(allow_null=True)
+    handed_over = serializers.BooleanField()
+    runs = serializers.SerializerMethodField()
+
+    def get_runs(self, line):
+        return [
+            {
+                "started_at": serializers.DateTimeField().to_representation(start),
+                "ended_at": end and serializers.DateTimeField().to_representation(end),
+            }
+            for start, end in line.runs
+        ]
+
+
+class DriverDetailSerializer(DriverRowSerializer):
+    """기사 상세(설계서 21) 응답. 시간은 분, km는 끝난 근무의 계기판 km."""
+
+    km = serializers.IntegerField()
+    daily = serializers.SerializerMethodField()
+    shifts = ShiftLineSerializer(many=True)
+
+    def get_daily(self, detail):
+        return [
+            {
+                "date": day,
+                "run_count": counts.run_count,
+                "cargo_event_count": counts.cargo_event_count,
+                "km": counts.km,
+            }
+            for day, counts in sorted(detail.daily.items())
+        ]
+
+
+class OdometerLineSerializer(serializers.ModelSerializer):
+    """운행기록부 한 줄: 근무 하나의 계기판 km. 진행 중이면 end_km·km는 null."""
+
+    driver = UserSummarySerializer()
+    km = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Shift
+        fields = ["id", "work_date", "shift_type", "driver", "start_km", "end_km", "km"]
+
+    def get_km(self, shift):
+        if shift.ended_at is None or shift.end_km is None:
+            return None
+        return shift.end_km - shift.start_km
+
+
+class VehicleDetailSerializer(VehicleRowSerializer):
+    """차량 상세(설계서 22) 응답. 시간은 분, km는 끝난 근무의 계기판 km."""
+
+    work_minutes = serializers.SerializerMethodField()
+    drive_minutes = serializers.SerializerMethodField()
+    empty_minutes = serializers.SerializerMethodField()
+    stay_minutes = serializers.SerializerMethodField()
+    base_wait_minutes = serializers.SerializerMethodField()
+    daily = serializers.SerializerMethodField()
+    logbook = OdometerLineSerializer(source="shifts", many=True)
+
+    def get_work_minutes(self, detail):
+        return _minutes(detail.work_seconds)
+
+    def get_drive_minutes(self, detail):
+        return _minutes(detail.time.drive)
+
+    def get_empty_minutes(self, detail):
+        return _minutes(detail.time.empty)
+
+    def get_stay_minutes(self, detail):
+        return _minutes(detail.time.stay)
+
+    def get_base_wait_minutes(self, detail):
+        return _minutes(detail.time.base_wait)
+
+    def get_daily(self, detail):
+        return [{"date": day, "km": km} for day, km in sorted(detail.daily_km.items())]

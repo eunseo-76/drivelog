@@ -1,5 +1,6 @@
 """운행 기록 API."""
 
+from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
@@ -10,18 +11,23 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.permissions import require_permission
-from logbook import queries
-from masters.models import Vehicle
+from logbook import analysis, queries
+from masters.models import Customer, Vehicle
 
 from . import services
 from .models import Cargo, CargoEvent, CargoEventKind, Run, Shift, Stop
 from .permissions import LogbookPermissions, can_view_all_logbook
 from .serializers import (
+    AnalysisQuery,
     CargoDropOffEditInput,
     CargoDropOffInput,
     CargoPickUpEditInput,
     CargoPickUpInput,
     CargoSerializer,
+    CustomerAnalysisSerializer,
+    CustomerDetailSerializer,
+    DriverDetailSerializer,
+    DriverRowSerializer,
     RunSerializer,
     ShiftEditInput,
     ShiftEndInput,
@@ -34,6 +40,8 @@ from .serializers import (
     StopDepartInput,
     StopEditInput,
     StopSerializer,
+    VehicleDetailSerializer,
+    VehicleRowSerializer,
     VersionInput,
 )
 
@@ -276,3 +284,74 @@ class StatusView(APIView):
 
     def get(self, request):
         return Response(StatusSerializer(queries.find_status(timezone.now())).data)
+
+
+def _analysis_filter(request):
+    """?start=&end=&vehicle=를 검사해 분석 조건으로 바꾼다."""
+    query = _validated_query(AnalysisQuery, request)
+    return analysis.AnalysisFilter(
+        start=query["start"], end=query["end"], vehicle=query.get("vehicle")
+    )
+
+
+class CustomerAnalysisView(APIView):
+    """분석 · 고객사 탭(설계서 14)."""
+
+    permission_classes = [require_permission("logbook.view_analysis")]
+
+    def get(self, request):
+        data = analysis.find_customer_analysis(_analysis_filter(request))
+        return Response(CustomerAnalysisSerializer(data).data)
+
+
+class DriverAnalysisView(APIView):
+    """분석 · 기사 탭(설계서 16). 기사 상세 권한이 있어야 본다."""
+
+    permission_classes = [require_permission("logbook.view_driver_detail")]
+
+    def get(self, request):
+        rows = analysis.find_driver_analysis(_analysis_filter(request))
+        return Response({"drivers": DriverRowSerializer(rows, many=True).data})
+
+
+class VehicleAnalysisView(APIView):
+    """분석 · 차량 탭(설계서 17)."""
+
+    permission_classes = [require_permission("logbook.view_analysis")]
+
+    def get(self, request):
+        rows = analysis.find_vehicle_analysis(_analysis_filter(request))
+        return Response({"vehicles": VehicleRowSerializer(rows, many=True).data})
+
+
+class CustomerDetailView(APIView):
+    """분석 · 고객사 상세(설계서 18). 사용 중지된 고객사도 본다."""
+
+    permission_classes = [require_permission("logbook.view_analysis")]
+
+    def get(self, request, pk):
+        customer = get_object_or_404(Customer, pk=pk)
+        detail = analysis.find_customer_detail(_analysis_filter(request), customer)
+        return Response(CustomerDetailSerializer(detail).data)
+
+
+class DriverDetailView(APIView):
+    """분석 · 기사 상세(설계서 21). 기사 상세 권한이 있어야 본다. 퇴사한 기사도 본다."""
+
+    permission_classes = [require_permission("logbook.view_driver_detail")]
+
+    def get(self, request, pk):
+        driver = get_object_or_404(get_user_model(), pk=pk)
+        detail = analysis.find_driver_detail(_analysis_filter(request), driver)
+        return Response(DriverDetailSerializer(detail).data)
+
+
+class VehicleDetailView(APIView):
+    """분석 · 차량 상세(설계서 22). 사용 중지된 차량도 본다."""
+
+    permission_classes = [require_permission("logbook.view_analysis")]
+
+    def get(self, request, pk):
+        vehicle = get_object_or_404(Vehicle, pk=pk)
+        detail = analysis.find_vehicle_detail(_analysis_filter(request), vehicle)
+        return Response(VehicleDetailSerializer(detail).data)

@@ -1,4 +1,8 @@
 import 'package:drivelog/core/home_shell.dart';
+import 'package:drivelog/features/analysis/analysis_screen.dart';
+import 'package:drivelog/features/analysis/customer_detail_screen.dart';
+import 'package:drivelog/features/analysis/driver_detail_screen.dart';
+import 'package:drivelog/features/analysis/vehicle_detail_screen.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/auth/auth_models.dart';
 import 'package:drivelog/features/auth/landing_screen.dart';
@@ -7,7 +11,6 @@ import 'package:drivelog/features/cargo/pickup_screen.dart';
 import 'package:drivelog/features/logbook/my_records_screen.dart';
 import 'package:drivelog/features/logbook/run_detail_screen.dart';
 import 'package:drivelog/features/logbook/shift_runs_screen.dart';
-import 'package:drivelog/features/manage/coming_soon_screen.dart';
 import 'package:drivelog/features/manage/manage_settings_screen.dart';
 import 'package:drivelog/features/manage/owner_runs_screen.dart';
 import 'package:drivelog/features/manage/status_screen.dart';
@@ -70,8 +73,27 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/analysis',
-                builder: (context, state) =>
-                    const ComingSoonScreen(title: '분석'),
+                builder: (context, state) => const AnalysisScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'vehicles/:vehicleId',
+                    builder: (context, state) => VehicleDetailScreen(
+                      vehicleId: state.pathParameters['vehicleId']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'drivers/:driverId',
+                    builder: (context, state) => DriverDetailScreen(
+                      driverId: state.pathParameters['driverId']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'customers/:customerId',
+                    builder: (context, state) => CustomerDetailScreen(
+                      customerId: state.pathParameters['customerId']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -144,7 +166,9 @@ String? _homeRedirect(User? user, AsyncValue<Shift?> shift, String here) {
     return driving ? '/status' : null;
   }
   final onManageRoute =
-      manageRoutes.contains(here) || here.startsWith('/manage/');
+      manageRoutes.contains(here) ||
+      here.startsWith('/manage/') ||
+      here.startsWith('/analysis/');
   if (!managing && onManageRoute) return '/landing';
   if (here != '/landing' && !driveRoutes.contains(here)) return null;
   if (shift.isLoading) return null;
