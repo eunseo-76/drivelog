@@ -1,3 +1,5 @@
+import 'package:drivelog/features/auth/pin_hash.dart';
+
 /// 로그인 한 사용자
 class User {
   const User({
@@ -63,17 +65,51 @@ class LoginResult {
 
 /// 이 폰에 로그인 해 둔 계정. 여러 개를 저장해 두고 PIN으로 바꿔 씀
 class SavedAccount {
-  const SavedAccount({required this.user, required this.token});
+  const SavedAccount({
+    required this.user,
+    required this.token,
+    this.pin,
+    this.pinFails = 0,
+  });
 
   final User user;
-  final String token;
 
-  factory SavedAccount.fromJson(Map<String, dynamic> json) {
+  /// 서버 토큰. PIN 5번 틀리면 버려서 null(비밀번호로 다시 로그인해야 함).
+  final String? token;
+
+  /// null이면 아직 PIN을 만들지 않음.
+  final PinHash? pin;
+  final int pinFails;
+
+  bool get isLocked => token == null;
+  bool get hasPin => pin != null;
+
+  SavedAccount copyWith({PinHash? pin, int? pinFails}) {
     return SavedAccount(
-      user: User.fromJson(json['user'] as Map<String, dynamic>),
-      token: json['token'] as String,
+      user: user,
+      token: token,
+      pin: pin ?? this.pin,
+      pinFails: pinFails ?? this.pinFails,
     );
   }
 
-  Map<String, dynamic> toJson() => {'user': user.toJson(), 'token': token};
+  /// 토큰과 PIN을 버린 잠긴 계정. 이름·아이디만 남는다.
+  SavedAccount locked() => SavedAccount(user: user, token: null);
+
+  factory SavedAccount.fromJson(Map<String, dynamic> json) {
+    final pin = json['pin'] as Map<String, dynamic>?;
+    return SavedAccount(
+      user: User.fromJson(json['user'] as Map<String, dynamic>),
+      token: json['token'] as String?,
+      pin: pin == null ? null : PinHash.fromJson(pin),
+      pinFails: json['pin_fails'] as int? ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'user': user.toJson(),
+    'token': token,
+    'pin': pin?.toJson(),
+    'pin_fails': pinFails,
+  };
 }

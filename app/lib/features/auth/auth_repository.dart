@@ -45,6 +45,28 @@ class AuthRepository {
     await _ref.read(accountsProvider.notifier).remove(account.user.id);
   }
 
+  /// PIN으로 계정을 연다. 5번째로 틀려 잠기면 버린 토큰을 서버에서도 지운다.
+  Future<PinResult> unlock(SavedAccount account, String pin) async {
+    final token = account.token;
+    final result = await _ref
+        .read(accountsProvider.notifier)
+        .checkPin(account, pin);
+    if (result is PinLocked && token != null) await _revoke(token);
+    return result;
+  }
+
+  /// 이 폰에서 버린 토큰을 서버에서 지운다. 서버에 닿지 않으면 90일 뒤 만료.
+  Future<void> _revoke(String token) async {
+    try {
+      await _dio.post(
+        'auth/logout/',
+        options: Options(headers: {'Authorization': 'Token $token'}),
+      );
+    } on DioException {
+      // 폰에서는 이미 버렸으니 서버 실패는 넘어간다.
+    }
+  }
+
   /// 내 비밀번호를 바꾼다. 다른 기기는 서버가 로그아웃시킨다.
   Future<void> changePassword({
     required String currentPassword,
