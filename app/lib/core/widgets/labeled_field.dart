@@ -13,6 +13,8 @@ class LabeledField extends StatelessWidget {
     this.keyboardType,
     this.inputFormatters,
     this.trailingText,
+    this.errorText,
+    this.onChanged,
   });
 
   final String label;
@@ -24,6 +26,10 @@ class LabeledField extends StatelessWidget {
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final String? trailingText;
+
+  /// 칸 바로 아래 빨간 안내. 예: 새 비밀번호와 다름
+  final String? errorText;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +60,7 @@ class LabeledField extends StatelessWidget {
         const SizedBox(height: 6),
         TextField(
           controller: controller,
+          onChanged: onChanged,
           obscureText: obscureText,
           autofillHints: autofillHints,
           keyboardType: keyboardType,
@@ -69,6 +76,13 @@ class LabeledField extends StatelessWidget {
             suffixIcon: suffix,
           ),
         ),
+        if (errorText case final error?) ...[
+          const SizedBox(height: 6),
+          Text(
+            error,
+            style: const TextStyle(fontSize: 12, color: AppColors.error),
+          ),
+        ],
       ],
     );
   }

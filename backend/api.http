@@ -18,6 +18,13 @@ Content-Type: application/json
     "password": "{{$dotenv API_TEST_PASSWORD}}"
 }
 
+### 1-1. 비밀번호 변경 (성공 204, 다른 기기는 로그아웃)
+POST {{host}}/auth/password/
+Authorization: Token {{login.response.body.token}}
+Content-Type: application/json
+
+{"current_password": "현재비밀번호", "new_password": "새비밀번호12"}
+
 ### 2. 근무 시작
 # @name shift
 POST {{host}}/shifts/

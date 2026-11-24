@@ -1,6 +1,12 @@
 """사용자의 API JSON 형태."""
 
+import re
+
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+
+from core.errors import ErrorCode
 
 from .models import User
 
@@ -39,3 +45,29 @@ class UserSummarySerializer(serializers.ModelSerializer):
 def display_name(user):
     """화면에 보일 이름. 성·이름이 없으면 아이디."""
     return f"{user.last_name}{user.first_name}" or user.username
+
+
+class PasswordChangeInput(serializers.Serializer):
+    """비밀번호 변경. 현재 비밀번호가 맞아야 하고, 새 비밀번호는 8자 이상 + 영문과 숫자를 섞어서."""
+
+    current_password = serializers.CharField()
+    new_password = serializers.CharField()
+
+    def validate_current_password(self, value):
+        if not self.context["user"].check_password(value):
+            raise serializers.ValidationError(
+                "현재 비밀번호가 맞지 않습니다.", code=ErrorCode.WRONG_PASSWORD
+            )
+        return value
+
+    def validate_new_password(self, value):
+        problems = []
+        try:
+            validate_password(value, self.context["user"])
+        except DjangoValidationError as e:
+            problems += e.messages
+        if not (re.search(r"[A-Za-z]", value) and re.search(r"\d", value)):
+            problems.append("영문과 숫자를 섞어 주세요.")
+        if problems:
+            raise serializers.ValidationError(" ".join(problems), code=ErrorCode.WEAK_PASSWORD)
+        return value

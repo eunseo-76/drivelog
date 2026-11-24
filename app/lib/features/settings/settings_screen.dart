@@ -1,11 +1,13 @@
+import 'package:drivelog/core/app_version.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/settings_tile.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
+import 'package:drivelog/features/auth/confirm_logout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// 기사 설정(설계서 27). 지금은 내 기록만 열린다.
+/// 기사 설정(설계서 27).
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -13,6 +15,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentAccountProvider)?.user;
     final name = user?.name ?? '';
+    final version = ref.watch(appVersionProvider).value ?? '';
     return Scaffold(
       appBar: AppBar(title: const Text('설정')),
       body: SafeArea(
@@ -35,33 +38,29 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        '아이디 ${user?.username ?? ''}',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
             ),
             const Divider(height: 1, color: AppColors.divider),
             SettingsTile(label: '내 기록', onTap: () => context.push('/records')),
-            const SettingsTile(label: '비밀번호 변경'),
-            const SettingsTile(label: '관리자에게 문의', trailing: '전화'),
-            const SettingsTile(label: '로그아웃', showChevron: false),
+            SettingsTile(
+              label: '비밀번호 변경',
+              onTap: () => context.push('/password'),
+            ),
+            const SettingsTile.info(label: '관리자에게 문의'),
+            SettingsTile.info(label: '앱 버전', trailing: version),
+            SettingsTile(
+              label: '로그아웃',
+              showChevron: false,
+              onTap: () => confirmLogout(context, ref),
+            ),
           ],
         ),
       ),

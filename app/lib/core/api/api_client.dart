@@ -24,6 +24,17 @@ final dioProvider = Provider<Dio>((ref) {
         }
         handler.next(options);
       },
+      onError: (error, handler) {
+        // 퇴사(계정 비활성)나 토큰 만료: 그 계정을 폰에서 지운다. 화면은 router가 옮긴다.
+        final account = ref.read(currentAccountProvider);
+        final sentToken = error.requestOptions.headers['Authorization'];
+        if (error.response?.statusCode == 401 &&
+            account != null &&
+            sentToken == 'Token ${account.token}') {
+          ref.read(accountsProvider.notifier).remove(account.user.id);
+        }
+        handler.next(error);
+      },
     ),
   );
   return dio;

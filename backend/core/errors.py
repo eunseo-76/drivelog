@@ -37,3 +37,5 @@ class ErrorCode(StrEnum):
     SHIFT_HAS_RECORDS = "shift_has_records"
     EDIT_WINDOW_CLOSED = "edit_window_closed"
     INVALID_PERIOD = "invalid_period"
+    WRONG_PASSWORD = "wrong_password"
+    WEAK_PASSWORD = "weak_password"
