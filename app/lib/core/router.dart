@@ -7,6 +7,7 @@ import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/auth/auth_models.dart';
 import 'package:drivelog/features/auth/landing_screen.dart';
 import 'package:drivelog/features/auth/login_screen.dart';
+import 'package:drivelog/features/auth/pin_create_screen.dart';
 import 'package:drivelog/features/cargo/pickup_screen.dart';
 import 'package:drivelog/features/logbook/my_records_screen.dart';
 import 'package:drivelog/features/logbook/run_detail_screen.dart';
@@ -38,8 +39,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (!hasAccount) {
         return here == '/login' ? null : '/login';
       }
-      final user = ref.read(currentAccountProvider)?.user;
-      return _homeRedirect(user, ref.read(currentShiftProvider), here);
+      final current = ref.read(currentAccountProvider);
+      if (current != null && !current.hasPin) {
+        return here == '/pin/create' ? null : '/pin/create';
+      }
+      if (here == '/pin/create') return '/landing';
+      return _homeRedirect(current?.user, ref.read(currentShiftProvider), here);
     },
     routes: [
       GoRoute(
@@ -47,6 +52,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const LandingScreen(),
       ),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+      GoRoute(
+        path: '/pin/create',
+        builder: (context, state) => const PinCreateScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => HomeShell(shell: shell),
         branches: [
