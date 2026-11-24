@@ -24,12 +24,11 @@ class ManageSettingsScreen extends ConsumerWidget {
             const SettingsTile(label: '고객사'),
             const SettingsTile(label: '차량'),
             const SettingsSection(title: '관리자'),
-            const SettingsTile(label: '수정 이력', subtitle: '기록 수정·삭제 전체 · 감사용'),
+            const SettingsTile(label: '수정 이력'),
           ],
           const SettingsSection(title: '내 계정'),
           SettingsTile(
             label: '내 정보 · 비밀번호 변경',
-            subtitle: user == null ? null : '${user.name} · ${user.username}',
             onTap: () => context.push('/password'),
           ),
           // 계정 고르기·PIN(#28) 전까지 임시

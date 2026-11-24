@@ -1,3 +1,4 @@
+import 'package:drivelog/core/app_version.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/settings_tile.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
@@ -14,6 +15,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentAccountProvider)?.user;
     final name = user?.name ?? '';
+    final version = ref.watch(appVersionProvider).value ?? '';
     return Scaffold(
       appBar: AppBar(title: const Text('설정')),
       body: SafeArea(
@@ -36,24 +38,12 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        '아이디 ${user?.username ?? ''}',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
@@ -64,7 +54,8 @@ class SettingsScreen extends ConsumerWidget {
               label: '비밀번호 변경',
               onTap: () => context.push('/password'),
             ),
-            const SettingsTile(label: '관리자에게 문의', trailing: '전화'),
+            const SettingsTile.info(label: '관리자에게 문의'),
+            SettingsTile.info(label: '앱 버전', trailing: version),
             SettingsTile(
               label: '로그아웃',
               showChevron: false,
