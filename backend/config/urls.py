@@ -3,7 +3,7 @@ from django.urls import include, path
 from knox.views import LogoutAllView, LogoutView
 from rest_framework.routers import DefaultRouter
 
-from accounts.views import LoginView, UserViewSet
+from accounts.views import LoginView, PasswordChangeView, UserViewSet
 from logbook.views import (
     CargoEventViewSet,
     CargoViewSet,
@@ -46,6 +46,7 @@ urlpatterns = [
     path("api/v1/auth/login/", LoginView.as_view()),
     path("api/v1/auth/logout/", LogoutView.as_view()),
     path("api/v1/auth/logout-all/", LogoutAllView.as_view()),
+    path("api/v1/auth/password/", PasswordChangeView.as_view()),
     path("api/v1/status/", StatusView.as_view()),
     path("api/v1/analysis/customers/", CustomerAnalysisView.as_view()),
     path("api/v1/analysis/customers/<uuid:pk>/", CustomerDetailView.as_view()),
