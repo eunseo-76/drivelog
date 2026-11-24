@@ -31,6 +31,37 @@ class AuthRepository {
       throw ApiError.fromDio(e);
     }
   }
+
+  /// 지금 계정을 로그아웃한다. 서버 토큰을 지우고 이 폰에서도 계정을 지운다.
+  /// 서버에 닿지 않아도 폰에서는 지운다(토큰은 90일 뒤 저절로 만료).
+  Future<void> logout() async {
+    final account = _ref.read(currentAccountProvider);
+    if (account == null) return;
+    try {
+      await _dio.post('auth/logout/');
+    } on DioException {
+      // 폰에서 지우는 게 우선이라 서버 실패는 넘어간다.
+    }
+    await _ref.read(accountsProvider.notifier).remove(account.user.id);
+  }
+
+  /// 내 비밀번호를 바꾼다. 다른 기기는 서버가 로그아웃시킨다.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      await _dio.post(
+        'auth/password/',
+        data: {
+          'current_password': currentPassword,
+          'new_password': newPassword,
+        },
+      );
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
 }
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {

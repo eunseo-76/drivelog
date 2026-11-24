@@ -1,11 +1,12 @@
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/settings_tile.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
+import 'package:drivelog/features/auth/confirm_logout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// 기사 설정(설계서 27). 지금은 내 기록만 열린다.
+/// 기사 설정(설계서 27).
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -59,9 +60,16 @@ class SettingsScreen extends ConsumerWidget {
             ),
             const Divider(height: 1, color: AppColors.divider),
             SettingsTile(label: '내 기록', onTap: () => context.push('/records')),
-            const SettingsTile(label: '비밀번호 변경'),
+            SettingsTile(
+              label: '비밀번호 변경',
+              onTap: () => context.push('/password'),
+            ),
             const SettingsTile(label: '관리자에게 문의', trailing: '전화'),
-            const SettingsTile(label: '로그아웃', showChevron: false),
+            SettingsTile(
+              label: '로그아웃',
+              showChevron: false,
+              onTap: () => confirmLogout(context, ref),
+            ),
           ],
         ),
       ),

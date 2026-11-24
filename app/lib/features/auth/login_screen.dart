@@ -1,6 +1,7 @@
 import 'package:drivelog/core/api/api_error.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/labeled_field.dart';
+import 'package:drivelog/core/widgets/form_body.dart';
 import 'package:drivelog/core/widgets/password_field.dart';
 import 'package:drivelog/core/widgets/submit_button.dart';
 import 'package:drivelog/features/auth/auth_repository.dart';
@@ -74,9 +75,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       body: SafeArea(
         child: Padding(
           padding: EdgeInsets.fromLTRB(24, canPop ? 8 : 64, 24, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+          child: FormBody(
+            fields: [
               const Text(
                 '두발',
                 style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
@@ -94,13 +94,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 '비밀번호 분실 시 관리자에게 문의하세요.',
                 style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
               ),
-              const Spacer(),
-              SubmitButton(
-                label: _loading ? '로그인 중…' : '로그인',
-                onPressed: _loading ? null : _submit,
-                error: _error,
-              ),
             ],
+            bottom: SubmitButton(
+              label: _loading ? '로그인 중…' : '로그인',
+              onPressed: _loading ? null : _submit,
+              error: _error,
+            ),
           ),
         ),
       ),

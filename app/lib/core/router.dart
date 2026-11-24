@@ -14,6 +14,7 @@ import 'package:drivelog/features/logbook/shift_runs_screen.dart';
 import 'package:drivelog/features/manage/manage_settings_screen.dart';
 import 'package:drivelog/features/manage/owner_runs_screen.dart';
 import 'package:drivelog/features/manage/status_screen.dart';
+import 'package:drivelog/features/settings/password_change_screen.dart';
 import 'package:drivelog/features/settings/settings_screen.dart';
 import 'package:drivelog/features/shift/shift_end_screen.dart';
 import 'package:drivelog/features/shift/shift_home_screen.dart';
@@ -140,6 +141,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             filter: (vehicleId: query['vehicle'], driverId: query['driver']),
           );
         },
+      ),
+      GoRoute(
+        path: '/password',
+        builder: (context, state) => const PasswordChangeScreen(),
       ),
       GoRoute(
         path: '/settings',

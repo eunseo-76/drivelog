@@ -16,6 +16,15 @@ class AccountsNotifier extends AsyncNotifier<List<SavedAccount>> {
     if (!ref.mounted) return;
     state = AsyncData(accounts);
   }
+
+  /// 이 폰에서 계정을 지운다. 로그아웃, 퇴사(401) 때.
+  Future<void> remove(String userId) async {
+    final store = ref.read(accountStoreProvider);
+    await store.remove(userId);
+    final accounts = await store.readAll();
+    if (!ref.mounted) return;
+    state = AsyncData(accounts);
+  }
 }
 
 final accountsProvider =

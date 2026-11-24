@@ -1,6 +1,7 @@
 import 'package:drivelog/core/api/api_error.dart';
 import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
+import 'package:drivelog/core/widgets/confirm_dialog.dart';
 import 'package:drivelog/core/widgets/customer_chip.dart';
 import 'package:drivelog/core/widgets/kind_tag.dart';
 import 'package:drivelog/core/widgets/number_stepper.dart';
@@ -552,24 +553,13 @@ class _CancelShiftButtonState extends ConsumerState<_CancelShiftButton> {
   bool _loading = false;
 
   Future<void> _cancel() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('근무 시작을 취소할까요?'),
-        content: const Text('이 근무 기록이 지워집니다.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('아니요'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('근무 시작 취소'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: '근무 시작을 취소할까요?',
+      message: '이 근무 기록이 지워집니다.',
+      confirmLabel: '근무 시작 취소',
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     setState(() => _loading = true);
     try {
@@ -1103,24 +1093,13 @@ class _RecordRowState extends ConsumerState<_RecordRow> {
               ? '이 물건의 인계 기록도 함께 지워집니다.'
               : '이 물건은 없던 것이 됩니다.'
         : '이 물건은 다시 실린 물건이 됩니다.';
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('${widget.title} $kind을 취소할까요?'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('아니요'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text('$kind 취소'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: '${widget.title} $kind을 취소할까요?',
+      message: message,
+      confirmLabel: '$kind 취소',
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     setState(() {
       _loading = true;
