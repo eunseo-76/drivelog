@@ -130,7 +130,7 @@ Content-Type: application/json
 
 {"name": "시험 공정"}
 
-### M6. 거래처 추가 (연결 고객사가 있으면 기본은 꼭 하나. 좌표·반경·기지는 /admin)
+### M6. 거래처 추가 (연결 고객사가 있으면 기본은 꼭 하나. 좌표·반경은 /admin. 정차 기록이 있으면 is_base 못 바꿈 → 400 base_change_not_allowed)
 POST {{host}}/places/
 Authorization: Token {{login.response.body.token}}
 Content-Type: application/json

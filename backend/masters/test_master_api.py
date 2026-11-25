@@ -3,7 +3,7 @@ from django.contrib.auth.models import Group, Permission
 from rest_framework.test import APIClient
 
 from core.errors import ErrorCode
-from logbook.models import Shift, ShiftType
+from logbook.models import ArriveSource, Shift, ShiftType, Stop
 from logbook.tests.conftest import at
 from masters.models import Customer, ItemType, Place, Process, Vehicle
 
@@ -195,11 +195,48 @@ def test_연결_고객사가_있으면_기본은_꼭_하나(admin, customers, de
 
 
 @pytest.mark.django_db
-def test_거래처의_기지와_좌표는_앱에서_못_바꾼다(admin):
+def test_거래처의_좌표와_반경은_앱에서_못_바꾼다(admin):
     place = Place.objects.create(name="티엘비", short_name="TLB")
 
-    admin.patch(f"/api/v1/places/{place.pk}/", {"is_base": True, "radius_m": 5}, format="json")
+    admin.patch(f"/api/v1/places/{place.pk}/", {"radius_m": 5}, format="json")
 
     place.refresh_from_db()
-    assert place.is_base is False
     assert place.radius_m == 100
+
+
+@pytest.mark.django_db
+def test_정차_기록이_없으면_기지로_바꿀_수_있다(admin):
+    place = Place.objects.create(name="시화 차고지", short_name="SH")
+
+    response = admin.patch(f"/api/v1/places/{place.pk}/", {"is_base": True}, format="json")
+
+    assert response.status_code == 200
+    assert response.json()["is_base"] is True
+
+
+@pytest.mark.django_db
+def test_정차_기록이_있으면_기지_여부를_못_바꾼다(admin, django_user_model):
+    place = Place.objects.create(name="티엘비", short_name="TLB")
+    someone = django_user_model.objects.create_user(username="박기사", password="test")
+    vehicle = Vehicle.objects.create(name="1호")
+    shift = Shift.objects.create(
+        driver=someone,
+        vehicle=vehicle,
+        created_by=someone,
+        shift_type=ShiftType.DAY,
+        work_date=at(8).date(),
+        started_at=at(8),
+        start_km=1000,
+    )
+    Stop.objects.create(
+        shift=shift,
+        place=place,
+        arrive_source=ArriveSource.MANUAL,
+        arrived_at=at(9),
+        created_by=someone,
+    )
+
+    response = admin.patch(f"/api/v1/places/{place.pk}/", {"is_base": True}, format="json")
+
+    assert response.status_code == 400
+    assert _codes(response) == [ErrorCode.BASE_CHANGE_NOT_ALLOWED]

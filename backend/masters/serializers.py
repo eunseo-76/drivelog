@@ -122,10 +122,18 @@ class CustomerLinkInput(serializers.Serializer):
 
 
 class PlaceInput(serializers.ModelSerializer):
-    """거래처 추가·수정 입력. 좌표·반경·기지는 /admin에서."""
+    """거래처 추가·수정 입력. 좌표·반경은 /admin에서."""
 
     customer_links = CustomerLinkInput(many=True, required=False)
 
     class Meta:
         model = Place
-        fields = ["name", "short_name", "address", "building", "active", "customer_links"]
+        fields = [
+            "name",
+            "short_name",
+            "address",
+            "building",
+            "is_base",
+            "active",
+            "customer_links",
+        ]

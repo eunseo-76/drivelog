@@ -65,7 +65,18 @@ def create_place(*, customer_links=(), **fields):
 
 @transaction.atomic
 def edit_place(place, *, customer_links=None, **changes):
-    """거래처를 고친다. customer_links가 오면 연결 고객사를 통째로 바꾼다."""
+    """거래처를 고친다. customer_links가 오면 연결 고객사를 통째로 바꾼다.
+    정차 기록이 있는 거래처는 기지 여부를 바꿀 수 없다(지난 회차가 틀어지므로)."""
+    changing_base = "is_base" in changes and changes["is_base"] != place.is_base
+    if changing_base and place.stops.exists():
+        raise ValidationError(
+            {
+                "is_base": ValidationError(
+                    "정차 기록이 있는 거래처는 기지 여부를 바꿀 수 없습니다.",
+                    code=ErrorCode.BASE_CHANGE_NOT_ALLOWED,
+                )
+            }
+        )
     edit_master(place, **changes)
     if customer_links is not None:
         _replace_links(place, customer_links)
