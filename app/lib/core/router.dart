@@ -14,9 +14,18 @@ import 'package:drivelog/features/cargo/pickup_screen.dart';
 import 'package:drivelog/features/logbook/my_records_screen.dart';
 import 'package:drivelog/features/logbook/run_detail_screen.dart';
 import 'package:drivelog/features/logbook/shift_runs_screen.dart';
+import 'package:drivelog/features/manage/customer_form_screen.dart';
+import 'package:drivelog/features/manage/customer_settings_screen.dart';
+import 'package:drivelog/features/manage/item_form_screen.dart';
+import 'package:drivelog/features/manage/item_settings_screen.dart';
 import 'package:drivelog/features/manage/manage_settings_screen.dart';
 import 'package:drivelog/features/manage/owner_runs_screen.dart';
+import 'package:drivelog/features/manage/place_form_screen.dart';
+import 'package:drivelog/features/manage/place_settings_screen.dart';
+import 'package:drivelog/features/manage/process_form_screen.dart';
 import 'package:drivelog/features/manage/status_screen.dart';
+import 'package:drivelog/features/manage/vehicle_form_screen.dart';
+import 'package:drivelog/features/manage/vehicle_settings_screen.dart';
 import 'package:drivelog/features/settings/password_change_screen.dart';
 import 'package:drivelog/features/settings/pin_change_screen.dart';
 import 'package:drivelog/features/settings/settings_screen.dart';
@@ -162,6 +171,75 @@ final routerProvider = Provider<GoRouter>((ref) {
           shiftId: state.pathParameters['shiftId']!,
           runId: state.pathParameters['runId']!,
         ),
+      ),
+      GoRoute(
+        path: '/manage/customers',
+        builder: (context, state) => const CustomerSettingsScreen(),
+        routes: [
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const CustomerFormScreen(),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (context, state) =>
+                CustomerFormScreen(customerId: state.pathParameters['id']),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/manage/items',
+        builder: (context, state) => const ItemSettingsScreen(),
+        routes: [
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const ItemFormScreen(),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (context, state) =>
+                ItemFormScreen(itemTypeId: state.pathParameters['id']),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/manage/processes/new',
+        builder: (context, state) => const ProcessFormScreen(),
+      ),
+      GoRoute(
+        path: '/manage/processes/:id',
+        builder: (context, state) =>
+            ProcessFormScreen(processId: state.pathParameters['id']),
+      ),
+      GoRoute(
+        path: '/manage/places',
+        builder: (context, state) => const PlaceSettingsScreen(),
+        routes: [
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const PlaceFormScreen(),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (context, state) =>
+                PlaceFormScreen(placeId: state.pathParameters['id']),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/manage/vehicles',
+        builder: (context, state) => const VehicleSettingsScreen(),
+        routes: [
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const VehicleFormScreen(),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (context, state) =>
+                VehicleFormScreen(vehicleId: state.pathParameters['id']),
+          ),
+        ],
       ),
       GoRoute(
         path: '/manage/logbook',

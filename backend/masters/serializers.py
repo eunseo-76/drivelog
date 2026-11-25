@@ -80,3 +80,60 @@ class PlaceSerializer(serializers.ModelSerializer):
             "latitude": {"coerce_to_string": False},
             "longitude": {"coerce_to_string": False},
         }
+
+
+class VehicleInput(serializers.ModelSerializer):
+    """차량 추가·수정 입력"""
+
+    class Meta:
+        model = Vehicle
+        fields = ["name", "model_name", "plate_no", "active"]
+
+
+class CustomerInput(serializers.ModelSerializer):
+    """고객사 추가·수정 입력"""
+
+    class Meta:
+        model = Customer
+        fields = ["name", "short_name", "color", "active"]
+
+
+class ItemTypeInput(serializers.ModelSerializer):
+    """품목 추가·수정 입력. 순서는 /admin에서."""
+
+    class Meta:
+        model = ItemType
+        fields = ["name", "unit", "is_product", "active"]
+
+
+class ProcessInput(serializers.ModelSerializer):
+    """공정 추가·수정 입력. 순서는 /admin에서."""
+
+    class Meta:
+        model = Process
+        fields = ["name", "active"]
+
+
+class CustomerLinkInput(serializers.Serializer):
+    """거래처에 연결할 고객사 하나"""
+
+    customer = serializers.PrimaryKeyRelatedField(queryset=Customer.objects.all())
+    is_default = serializers.BooleanField(default=False)
+
+
+class PlaceInput(serializers.ModelSerializer):
+    """거래처 추가·수정 입력. 좌표·반경은 /admin에서."""
+
+    customer_links = CustomerLinkInput(many=True, required=False)
+
+    class Meta:
+        model = Place
+        fields = [
+            "name",
+            "short_name",
+            "address",
+            "building",
+            "is_base",
+            "active",
+            "customer_links",
+        ]

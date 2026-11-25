@@ -18,7 +18,7 @@ class RunCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final places = ref.watch(placesProvider).value ?? const <Place>[];
+    final places = ref.watch(allPlacesProvider).value ?? const <Place>[];
     final run = view.run;
     final endedAt = run.endedAt;
     final time = endedAt == null
@@ -120,9 +120,12 @@ class _CargoChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final customers = ref.watch(customersProvider).value ?? const <Customer>[];
-    final itemTypes = ref.watch(itemTypesProvider).value ?? const <ItemType>[];
-    final processes = ref.watch(processesProvider).value ?? const <Process>[];
+    final customers =
+        ref.watch(allCustomersProvider).value ?? const <Customer>[];
+    final itemTypes =
+        ref.watch(allItemTypesProvider).value ?? const <ItemType>[];
+    final processes =
+        ref.watch(allProcessesProvider).value ?? const <Process>[];
     final customer = customers
         .where((c) => c.id == cargo.customerId)
         .firstOrNull;

@@ -249,7 +249,7 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
     if (progress == null || stop == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    final places = ref.watch(placesProvider).value ?? const <Place>[];
+    final places = ref.watch(allPlacesProvider).value ?? const <Place>[];
     final customers = ref.watch(customersProvider).value ?? const <Customer>[];
     final itemTypes = ref.watch(itemTypesProvider).value ?? const <ItemType>[];
     final processes = ref.watch(processesProvider).value ?? const <Process>[];

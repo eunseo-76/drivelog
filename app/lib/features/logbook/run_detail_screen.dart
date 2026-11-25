@@ -116,7 +116,7 @@ class _CargoSummary extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final places = ref.watch(placesProvider).value ?? const <Place>[];
+    final places = ref.watch(allPlacesProvider).value ?? const <Place>[];
     final stopPlace = {for (final stop in view.stops) stop.id: stop.placeId};
     String placeOf(CargoEvent event) {
       final placeId = stopPlace[event.stopId];
@@ -183,10 +183,13 @@ class _CargoLine extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final places = ref.watch(placesProvider).value ?? const <Place>[];
-    final customers = ref.watch(customersProvider).value ?? const <Customer>[];
-    final itemTypes = ref.watch(itemTypesProvider).value ?? const <ItemType>[];
-    final processes = ref.watch(processesProvider).value ?? const <Process>[];
+    final places = ref.watch(allPlacesProvider).value ?? const <Place>[];
+    final customers =
+        ref.watch(allCustomersProvider).value ?? const <Customer>[];
+    final itemTypes =
+        ref.watch(allItemTypesProvider).value ?? const <ItemType>[];
+    final processes =
+        ref.watch(allProcessesProvider).value ?? const <Process>[];
     final customer = customers
         .where((c) => c.id == cargo.customerId)
         .firstOrNull;
@@ -241,7 +244,7 @@ class _StopRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final places = ref.watch(placesProvider).value ?? const <Place>[];
+    final places = ref.watch(allPlacesProvider).value ?? const <Place>[];
     final place = places.where((p) => p.id == stop.placeId).firstOrNull;
     final departedAt = stop.departedAt;
     final List<String> times;
