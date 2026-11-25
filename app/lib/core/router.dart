@@ -3,11 +3,13 @@ import 'package:drivelog/features/analysis/analysis_screen.dart';
 import 'package:drivelog/features/analysis/customer_detail_screen.dart';
 import 'package:drivelog/features/analysis/driver_detail_screen.dart';
 import 'package:drivelog/features/analysis/vehicle_detail_screen.dart';
+import 'package:drivelog/features/auth/account_picker_screen.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/auth/auth_models.dart';
 import 'package:drivelog/features/auth/landing_screen.dart';
 import 'package:drivelog/features/auth/login_screen.dart';
 import 'package:drivelog/features/auth/pin_create_screen.dart';
+import 'package:drivelog/features/auth/pin_unlock_screen.dart';
 import 'package:drivelog/features/cargo/pickup_screen.dart';
 import 'package:drivelog/features/logbook/my_records_screen.dart';
 import 'package:drivelog/features/logbook/run_detail_screen.dart';
@@ -40,18 +42,37 @@ final routerProvider = Provider<GoRouter>((ref) {
         return here == '/login' ? null : '/login';
       }
       final current = ref.read(currentAccountProvider);
-      if (current != null && !current.hasPin) {
+      if (current == null) return _lockedRedirect(accounts.value!, here);
+      if (!current.hasPin) {
         return here == '/pin/create' ? null : '/pin/create';
       }
-      if (here == '/pin/create') return '/landing';
-      return _homeRedirect(current?.user, ref.read(currentShiftProvider), here);
+      if (_isLockRoute(here)) return '/landing';
+      return _homeRedirect(current.user, ref.read(currentShiftProvider), here);
     },
     routes: [
       GoRoute(
         path: '/landing',
         builder: (context, state) => const LandingScreen(),
       ),
-      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+      GoRoute(
+        path: '/login',
+        builder: (context, state) {
+          final query = state.uri.queryParameters;
+          return LoginScreen(
+            userId: query['user'],
+            reason: ReloginReason.values.asNameMap()[query['reason']],
+          );
+        },
+      ),
+      GoRoute(
+        path: '/accounts',
+        builder: (context, state) => const AccountPickerScreen(),
+      ),
+      GoRoute(
+        path: '/unlock/:userId',
+        builder: (context, state) =>
+            PinUnlockScreen(userId: state.pathParameters['userId']!),
+      ),
       GoRoute(
         path: '/pin/create',
         builder: (context, state) => const PinCreateScreen(),
@@ -163,12 +184,28 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
   ref.listen(accountsProvider, (_, _) => router.refresh());
   ref.listen(currentShiftProvider, (_, _) => router.refresh());
+  ref.listen(currentAccountProvider, (_, _) => router.refresh());
   ref.onDispose(router.dispose);
   return router;
 });
 
 /// 역할과 근무 상태에 따른 첫 화면(설계서 01).
 /// 기사: 근무 시작 / 근무 중이면 운행 홈. 대표: 현황 / 근무 중이면 운행. 뷰어: 현황.
+/// 잠금·PIN 화면. 계정을 고른 뒤에는 머무를 이유가 없다.
+bool _isLockRoute(String here) =>
+    here == '/accounts' || here == '/pin/create' || here.startsWith('/unlock/');
+
+/// 잠겼을 때: 계정이 하나면 바로 그 계정의 PIN 입력, 여럿이면 계정 고르기.
+String? _lockedRedirect(List<SavedAccount> accounts, String here) {
+  if (here == '/login' || here == '/accounts' || here.startsWith('/unlock/')) {
+    return null;
+  }
+  if (accounts.length > 1) return '/accounts';
+  final only = accounts.single;
+  if (only.isLocked) return '/login?user=${only.user.id}&reason=locked';
+  return '/unlock/${only.user.id}';
+}
+
 String? _homeRedirect(User? user, AsyncValue<Shift?> shift, String here) {
   const driveRoutes = ['/shift/start', '/shift/home'];
   const manageRoutes = ['/status', '/analysis', '/manage'];

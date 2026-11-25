@@ -26,6 +26,8 @@ class AuthRepository {
       );
       final account = SavedAccount(user: result.user, token: result.token);
       await _ref.read(accountsProvider.notifier).save(account);
+      // 비밀번호로 본인 확인이 끝났으니 PIN 없이 바로 이 계정을 쓴다.
+      _ref.read(currentAccountProvider.notifier).select(account);
       return account;
     } on DioException catch (e) {
       throw ApiError.fromDio(e);
@@ -51,7 +53,16 @@ class AuthRepository {
     final result = await _ref
         .read(accountsProvider.notifier)
         .checkPin(account, pin);
-    if (result is PinLocked && token != null) await _revoke(token);
+    switch (result) {
+      case PinOk():
+        _ref
+            .read(currentAccountProvider.notifier)
+            .select(account.copyWith(pinFails: 0));
+      case PinLocked():
+        if (token != null) await _revoke(token);
+      case PinWrong():
+        break;
+    }
     return result;
   }
 

@@ -78,17 +78,29 @@ final accountsProvider =
       AccountsNotifier.new,
     );
 
-/// TODO: 나중에 바꿀 것.
 /// 지금 쓰는 계정. 요청에 이 계정의 토큰을 붙인다.
+/// 앱을 켤 때는 null(잠김). PIN을 맞히거나 비밀번호로 로그인하면 정해진다.
 class CurrentAccountNotifier extends Notifier<SavedAccount?> {
   @override
   SavedAccount? build() {
-    // PIN 화면 생기기 전까지 마지막으로 로그인 한 계정 씀
-    return ref.watch(accountsProvider).value?.lastOrNull;
+    ref.listen(accountsProvider, (_, next) => _sync(next.value));
+    return null;
   }
 
-  /// 계정 고르기 + PIN 통과하면 부른다.
+  /// 저장된 계정이 바뀌면 따라간다. 지워졌거나(로그아웃·퇴사) 잠겼으면 null.
+  void _sync(List<SavedAccount>? accounts) {
+    final current = state;
+    if (current == null || accounts == null) return;
+    final saved = accounts.where((a) => a.user.id == current.user.id);
+    final updated = saved.firstOrNull;
+    state = (updated == null || updated.isLocked) ? null : updated;
+  }
+
+  /// PIN 통과, 비밀번호 로그인 때 부른다.
   void select(SavedAccount account) => state = account;
+
+  /// 계정 고르기로 돌아간다(근무 종료, 계정 바꾸기).
+  void lock() => state = null;
 }
 
 final currentAccountProvider =
