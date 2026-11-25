@@ -31,11 +31,11 @@ class ManageSettingsScreen extends ConsumerWidget {
             label: '내 정보 · 비밀번호 변경',
             onTap: () => context.push('/password'),
           ),
-          // 계정 고르기·PIN(#28) 전까지 임시
           SettingsTile(
-            label: '다른 계정으로 로그인',
-            onTap: () => context.push('/login'),
+            label: 'PIN 바꾸기',
+            onTap: () => context.push('/pin/change'),
           ),
+          SettingsTile(label: '계정 바꾸기', onTap: () => context.push('/accounts')),
           SettingsTile(label: '로그아웃', onTap: () => confirmLogout(context, ref)),
         ],
       ),

@@ -18,6 +18,7 @@ import 'package:drivelog/features/manage/manage_settings_screen.dart';
 import 'package:drivelog/features/manage/owner_runs_screen.dart';
 import 'package:drivelog/features/manage/status_screen.dart';
 import 'package:drivelog/features/settings/password_change_screen.dart';
+import 'package:drivelog/features/settings/pin_change_screen.dart';
 import 'package:drivelog/features/settings/settings_screen.dart';
 import 'package:drivelog/features/shift/shift_end_screen.dart';
 import 'package:drivelog/features/shift/shift_home_screen.dart';
@@ -46,7 +47,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (!current.hasPin) {
         return here == '/pin/create' ? null : '/pin/create';
       }
-      if (_isLockRoute(here)) return '/landing';
+      if (here == '/pin/create') return '/landing';
       return _homeRedirect(current.user, ref.read(currentShiftProvider), here);
     },
     routes: [
@@ -173,6 +174,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: '/pin/change',
+        builder: (context, state) => const PinChangeScreen(),
+      ),
+      GoRoute(
         path: '/password',
         builder: (context, state) => const PasswordChangeScreen(),
       ),
@@ -191,10 +196,6 @@ final routerProvider = Provider<GoRouter>((ref) {
 
 /// 역할과 근무 상태에 따른 첫 화면(설계서 01).
 /// 기사: 근무 시작 / 근무 중이면 운행 홈. 대표: 현황 / 근무 중이면 운행. 뷰어: 현황.
-/// 잠금·PIN 화면. 계정을 고른 뒤에는 머무를 이유가 없다.
-bool _isLockRoute(String here) =>
-    here == '/accounts' || here == '/pin/create' || here.startsWith('/unlock/');
-
 /// 잠겼을 때: 계정이 하나면 바로 그 계정의 PIN 입력, 여럿이면 계정 고르기.
 String? _lockedRedirect(List<SavedAccount> accounts, String here) {
   if (here == '/login' || here == '/accounts' || here.startsWith('/unlock/')) {

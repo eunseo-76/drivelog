@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// PIN 입력(설계서 44). 맞으면 router가 첫 화면으로 옮긴다.
+/// PIN 입력(설계서 44). 맞으면 그 계정으로 바꾸고 첫 화면으로 간다.
 class PinUnlockScreen extends ConsumerStatefulWidget {
   const PinUnlockScreen({super.key, required this.userId});
 
@@ -30,7 +30,7 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
     if (!mounted) return;
     switch (result) {
       case PinOk():
-        break;
+        context.go('/landing');
       case PinWrong(:final remaining):
         setState(() => _error = 'PIN이 틀렸습니다 · $remaining번 남음');
       case PinLocked():

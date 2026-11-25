@@ -34,16 +34,17 @@ class AuthRepository {
     }
   }
 
-  /// 지금 계정을 로그아웃한다. 서버 토큰을 지우고 이 폰에서도 계정을 지운다.
-  /// 서버에 닿지 않아도 폰에서는 지운다(토큰은 90일 뒤 저절로 만료).
+  /// 지금 계정을 로그아웃한다.
   Future<void> logout() async {
     final account = _ref.read(currentAccountProvider);
-    if (account == null) return;
-    try {
-      await _dio.post('auth/logout/');
-    } on DioException {
-      // 폰에서 지우는 게 우선이라 서버 실패는 넘어간다.
-    }
+    if (account != null) await removeFromPhone(account);
+  }
+
+  /// 서버 토큰을 지우고 이 폰에서 계정을 지운다. 로그아웃, 계정 고르기의 '이 폰에서 지우기'.
+  /// 서버에 닿지 않아도 폰에서는 지운다(토큰은 90일 뒤 저절로 만료).
+  Future<void> removeFromPhone(SavedAccount account) async {
+    final token = account.token;
+    if (token != null) await _revoke(token);
     await _ref.read(accountsProvider.notifier).remove(account.user.id);
   }
 
