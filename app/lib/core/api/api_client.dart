@@ -18,9 +18,10 @@ final dioProvider = Provider<Dio>((ref) {
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (options, handler) {
+        // 잠긴 계정의 토큰을 지울 때처럼 요청에 이미 토큰을 붙였으면 그대로 둔다.
         final token = ref.read(currentAccountProvider)?.token;
         if (token != null) {
-          options.headers['Authorization'] = 'Token $token';
+          options.headers.putIfAbsent('Authorization', () => 'Token $token');
         }
         handler.next(options);
       },

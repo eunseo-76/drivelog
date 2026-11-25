@@ -7,6 +7,7 @@ import 'package:drivelog/core/widgets/labeled_field.dart';
 import 'package:drivelog/core/widgets/submit_button.dart';
 import 'package:drivelog/core/widgets/secondary_button.dart';
 import 'package:drivelog/core/widgets/stat_row.dart';
+import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/cargo/cargo_models.dart';
 import 'package:drivelog/features/cargo/cargo_repository.dart';
 import 'package:drivelog/features/cargo/loaded_cargo_tile.dart';
@@ -92,11 +93,10 @@ class _ShiftEndScreenState extends ConsumerState<ShiftEndScreen> {
     }
   }
 
-  /// 근무가 끝났으니 새 상태를 받고 근무 시작 화면으로 간다.
+  /// 근무가 끝났으니 잠근다(ADR 0005). router가 계정 고르기나 PIN 입력으로 옮긴다.
   Future<void> _leave() async {
     ref.invalidate(vehiclesProvider);
-    ref.invalidate(currentShiftProvider);
-    await ref.read(currentShiftProvider.future);
+    ref.read(currentAccountProvider.notifier).lock();
     if (!mounted) return;
     context.go('/landing');
   }

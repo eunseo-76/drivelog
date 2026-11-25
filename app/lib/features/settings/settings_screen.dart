@@ -1,5 +1,6 @@
 import 'package:drivelog/core/app_version.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
+import 'package:drivelog/core/widgets/name_avatar.dart';
 import 'package:drivelog/core/widgets/settings_tile.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/auth/confirm_logout.dart';
@@ -25,18 +26,7 @@ class SettingsScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 22,
-                    backgroundColor: AppColors.primary,
-                    child: Text(
-                      name.isEmpty ? '' : name.characters.first,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textOnPrimary,
-                      ),
-                    ),
-                  ),
+                  NameAvatar(name: name),
                   const SizedBox(width: 12),
                   Text(
                     name,
@@ -54,8 +44,16 @@ class SettingsScreen extends ConsumerWidget {
               label: '비밀번호 변경',
               onTap: () => context.push('/password'),
             ),
+            SettingsTile(
+              label: 'PIN 바꾸기',
+              onTap: () => context.push('/pin/change'),
+            ),
             const SettingsTile.info(label: '관리자에게 문의'),
             SettingsTile.info(label: '앱 버전', trailing: version),
+            SettingsTile(
+              label: '계정 바꾸기',
+              onTap: () => context.push('/accounts'),
+            ),
             SettingsTile(
               label: '로그아웃',
               showChevron: false,

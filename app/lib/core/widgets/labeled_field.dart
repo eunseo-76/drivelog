@@ -15,6 +15,7 @@ class LabeledField extends StatelessWidget {
     this.trailingText,
     this.errorText,
     this.onChanged,
+    this.readOnly = false,
   });
 
   final String label;
@@ -31,11 +32,17 @@ class LabeledField extends StatelessWidget {
   final String? errorText;
   final ValueChanged<String>? onChanged;
 
+  /// 고칠 수 없는 칸(회색 바탕). 예: 비밀번호로 다시 로그인의 아이디
+  final bool readOnly;
+
   @override
   Widget build(BuildContext context) {
-    const border = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(12)),
-      borderSide: BorderSide(color: AppColors.primary, width: 1.5),
+    final border = OutlineInputBorder(
+      borderRadius: const BorderRadius.all(Radius.circular(12)),
+      borderSide: BorderSide(
+        color: readOnly ? AppColors.borderSoft : AppColors.primary,
+        width: 1.5,
+      ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -61,12 +68,18 @@ class LabeledField extends StatelessWidget {
         TextField(
           controller: controller,
           onChanged: onChanged,
+          readOnly: readOnly,
           obscureText: obscureText,
           autofillHints: autofillHints,
           keyboardType: keyboardType,
           inputFormatters: inputFormatters,
-          style: const TextStyle(fontSize: 18),
+          style: TextStyle(
+            fontSize: 18,
+            color: readOnly ? AppColors.textSecondary : AppColors.textPrimary,
+          ),
           decoration: InputDecoration(
+            filled: readOnly,
+            fillColor: AppColors.fill,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 16,

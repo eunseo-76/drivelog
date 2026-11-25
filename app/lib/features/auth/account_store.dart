@@ -21,11 +21,15 @@ class AccountStore {
         .toList();
   }
 
-  /// 같은 사용자가 이미 있으면 새 것으로 바꾼다.
+  /// 같은 사용자가 이미 있으면 그 자리에서 새 것으로 바꾼다(계정 고르기 순서 유지).
   Future<void> save(SavedAccount account) async {
     final accounts = await readAll();
-    accounts.removeWhere((a) => a.user.id == account.user.id);
-    accounts.add(account);
+    final index = accounts.indexWhere((a) => a.user.id == account.user.id);
+    if (index == -1) {
+      accounts.add(account);
+    } else {
+      accounts[index] = account;
+    }
     await _writeAll(accounts);
   }
 
