@@ -19,7 +19,10 @@ class ManageSettingsScreen extends ConsumerWidget {
         children: [
           if (isAdmin) ...[
             const SettingsSection(title: '기준 정보'),
-            const SettingsTile(label: '거래처'),
+            SettingsTile(
+              label: '거래처',
+              onTap: () => context.push('/manage/places'),
+            ),
             SettingsTile(
               label: '품목 · 단위',
               onTap: () => context.push('/manage/items'),

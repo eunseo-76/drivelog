@@ -18,7 +18,7 @@ class RunCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final places = ref.watch(placesProvider).value ?? const <Place>[];
+    final places = ref.watch(allPlacesProvider).value ?? const <Place>[];
     final run = view.run;
     final endedAt = run.endedAt;
     final time = endedAt == null

@@ -159,7 +159,7 @@ class _WhereNow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final stop = status.lastStop;
     if (stop == null) return const SizedBox.shrink();
-    final places = ref.watch(placesProvider).value ?? const <Place>[];
+    final places = ref.watch(allPlacesProvider).value ?? const <Place>[];
     final place =
         places.where((p) => p.id == stop.placeId).firstOrNull?.label ?? '';
     final text = stop.departedAt == null

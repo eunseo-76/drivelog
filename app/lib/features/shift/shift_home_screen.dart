@@ -65,7 +65,7 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
     final progress = widget.progress;
     final name = ref.watch(currentAccountProvider)?.user.name ?? '';
     final vehicles = ref.watch(vehiclesProvider).value ?? const <Vehicle>[];
-    final places = ref.watch(placesProvider).value ?? const <Place>[];
+    final places = ref.watch(allPlacesProvider).value ?? const <Place>[];
     final vehicle = vehicles
         .where((v) => v.id == progress.shift.vehicleId)
         .firstOrNull;
@@ -246,10 +246,11 @@ class _PlacePickerState extends ConsumerState<_PlacePicker> {
   @override
   Widget build(BuildContext context) {
     final fixing = widget.fixing;
+    // 고르는 목록이라 사용 중지한 거래처는 뺀다(표시용 places에는 들어 있음).
     final others = widget.places
-        .where((p) => !p.isBase && p.id != fixing?.placeId)
+        .where((p) => p.active && !p.isBase && p.id != fixing?.placeId)
         .toList();
-    final bases = widget.places.where((p) => p.isBase).toList();
+    final bases = widget.places.where((p) => p.active && p.isBase).toList();
     final onPick = _loading ? null : _pick;
     final error = _error;
     return Column(

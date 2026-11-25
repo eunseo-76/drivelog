@@ -44,6 +44,8 @@ class Place {
     required this.isBase,
     required this.active,
     required this.customerLinks,
+    this.address = '',
+    this.building = '',
   });
 
   final String id;
@@ -52,6 +54,10 @@ class Place {
   final bool isBase;
   final bool active;
   final List<CustomerLink> customerLinks;
+  final String address;
+
+  /// 같은 건물 묶음 이름. 같은 건물의 거래처끼리 같은 값.
+  final String building;
 
   String get label => shortName.isEmpty ? name : shortName;
 
@@ -62,6 +68,8 @@ class Place {
       shortName: json['short_name'] as String,
       isBase: json['is_base'] as bool,
       active: json['active'] as bool,
+      address: json['address'] as String? ?? '',
+      building: json['building'] as String? ?? '',
       customerLinks: (json['customer_links'] as List)
           .map((item) => CustomerLink.fromJson(item as Map<String, dynamic>))
           .toList(),

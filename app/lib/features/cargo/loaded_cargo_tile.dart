@@ -23,7 +23,7 @@ class LoadedCargoTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final customers =
         ref.watch(allCustomersProvider).value ?? const <Customer>[];
-    final places = ref.watch(placesProvider).value ?? const <Place>[];
+    final places = ref.watch(allPlacesProvider).value ?? const <Place>[];
     final itemTypes =
         ref.watch(allItemTypesProvider).value ?? const <ItemType>[];
     final processes =

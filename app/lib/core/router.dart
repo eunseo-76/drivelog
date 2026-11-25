@@ -20,6 +20,8 @@ import 'package:drivelog/features/manage/item_form_screen.dart';
 import 'package:drivelog/features/manage/item_settings_screen.dart';
 import 'package:drivelog/features/manage/manage_settings_screen.dart';
 import 'package:drivelog/features/manage/owner_runs_screen.dart';
+import 'package:drivelog/features/manage/place_form_screen.dart';
+import 'package:drivelog/features/manage/place_settings_screen.dart';
 import 'package:drivelog/features/manage/process_form_screen.dart';
 import 'package:drivelog/features/manage/status_screen.dart';
 import 'package:drivelog/features/manage/vehicle_form_screen.dart';
@@ -208,6 +210,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/manage/processes/:id',
         builder: (context, state) =>
             ProcessFormScreen(processId: state.pathParameters['id']),
+      ),
+      GoRoute(
+        path: '/manage/places',
+        builder: (context, state) => const PlaceSettingsScreen(),
+        routes: [
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const PlaceFormScreen(),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (context, state) =>
+                PlaceFormScreen(placeId: state.pathParameters['id']),
+          ),
+        ],
       ),
       GoRoute(
         path: '/manage/vehicles',
