@@ -66,6 +66,7 @@ class Stop {
     this.runId,
     this.placeId,
     this.departedAt,
+    this.baseMismatch = false,
   });
 
   final String id;
@@ -75,6 +76,9 @@ class Stop {
   final DateTime arrivedAt;
   final DateTime? departedAt;
   final int version;
+
+  /// 출발 기지와 다른 기지에 도착한 정차(ADR 0012). 근무 운행 기록에서만 계산된다.
+  final bool baseMismatch;
 
   factory Stop.fromJson(Map<String, dynamic> json) {
     final departedAt = json['departed_at'] as String?;
@@ -86,6 +90,7 @@ class Stop {
       arrivedAt: DateTime.parse(json['arrived_at'] as String),
       departedAt: departedAt == null ? null : DateTime.parse(departedAt),
       version: json['version'] as int,
+      baseMismatch: json['base_mismatch'] as bool? ?? false,
     );
   }
 }
@@ -131,5 +136,12 @@ class ShiftProgress {
   final List<Run> runs;
 
   Stop? get lastStop => stops.lastOrNull;
+
+  /// 출발 기지: 이 근무의 첫 기지 정차의 장소. 아직 없으면 null.
+  String? startBaseId(Iterable<String> baseIds) {
+    final ids = baseIds.toSet();
+    return stops.where((s) => ids.contains(s.placeId)).firstOrNull?.placeId;
+  }
+
   bool get hasOpenRun => runs.any((run) => run.endedAt == null);
 }

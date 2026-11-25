@@ -1,6 +1,7 @@
 import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/customer_chip.dart';
+import 'package:drivelog/core/widgets/warning_tag.dart';
 import 'package:drivelog/features/cargo/cargo_models.dart';
 import 'package:drivelog/features/cargo/loaded_cargo_tile.dart';
 import 'package:drivelog/features/logbook/run_timeline.dart';
@@ -37,6 +38,7 @@ class RunCard extends ConsumerWidget {
       for (final stop in view.stops)
         places.where((p) => p.id == stop.placeId).firstOrNull?.label ?? '장소 미정',
     ].join(' › ');
+    final baseMismatch = view.stops.any((stop) => stop.baseMismatch);
 
     return InkWell(
       onTap: onTap,
@@ -77,6 +79,10 @@ class RunCard extends ConsumerWidget {
                           color: AppColors.textSecondary,
                         ),
                       ),
+                      if (baseMismatch) ...[
+                        const SizedBox(width: 4),
+                        const WarningTag(label: '기지 다름'),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 4),

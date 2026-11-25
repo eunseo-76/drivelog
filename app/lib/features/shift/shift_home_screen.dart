@@ -14,6 +14,7 @@ import 'package:drivelog/features/cargo/cargo_repository.dart';
 import 'package:drivelog/features/cargo/loaded_cargo_tile.dart';
 import 'package:drivelog/features/masters/master_models.dart';
 import 'package:drivelog/features/masters/masters_repository.dart';
+import 'package:drivelog/features/shift/base_picker.dart';
 import 'package:drivelog/features/shift/shift_models.dart';
 import 'package:drivelog/features/shift/shift_repository.dart';
 import 'package:flutter/material.dart';
@@ -90,6 +91,9 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
             _Panel.arrive => _PlacePicker(
               shift: progress.shift,
               places: places,
+              startBaseId: progress.startBaseId(
+                places.where((p) => p.isBase).map((p) => p.id),
+              ),
               onClose: () => setState(() => _panel = _Panel.main),
             ),
             _Panel.fix => _PlacePicker(
@@ -163,12 +167,16 @@ class _PlacePicker extends ConsumerStatefulWidget {
     required this.places,
     required this.onClose,
     this.fixing,
+    this.startBaseId,
   });
 
   final Shift shift;
   final List<Place> places;
   final VoidCallback onClose;
   final Stop? fixing;
+
+  /// 이 근무의 출발 기지. 도착 목록에서 위에 두고, 다른 기지는 확인 후 기록(ADR 0012).
+  final String? startBaseId;
 
   @override
   ConsumerState<_PlacePicker> createState() => _PlacePickerState();
@@ -194,6 +202,19 @@ class _PlacePickerState extends ConsumerState<_PlacePicker> {
             )
           : repository.changeStopPlace(stop: fixing, placeId: place.id),
     );
+  }
+
+  /// 출발 기지가 아닌 기지: 한 번 묻고 기록한다. 서버는 막지 않고 '기지 다름'으로 표시한다.
+  Future<void> _pickOtherBase(Place place, Place? startBase) async {
+    final ok = await showConfirmDialog(
+      context,
+      title: '출발 기지와 다릅니다',
+      message:
+          '출발 기지는 ${startBase?.name ?? ''}입니다.\n'
+          '${place.name} 도착으로 기록할까요?',
+      confirmLabel: '기록',
+    );
+    if (ok && mounted) await _pick(place);
   }
 
   Future<void> _cancelArrival() {
@@ -251,6 +272,12 @@ class _PlacePickerState extends ConsumerState<_PlacePicker> {
         .where((p) => p.active && !p.isBase && p.id != fixing?.placeId)
         .toList();
     final bases = widget.places.where((p) => p.active && p.isBase).toList();
+    final startBase = bases
+        .where((p) => p.id == widget.startBaseId)
+        .firstOrNull;
+    final otherBases = startBase == null
+        ? const <Place>[]
+        : bases.where((p) => p.id != startBase.id).toList();
     final onPick = _loading ? null : _pick;
     final error = _error;
     return Column(
@@ -272,9 +299,27 @@ class _PlacePickerState extends ConsumerState<_PlacePicker> {
                 const SizedBox(height: 12),
                 _PlaceGroup(title: '자주 가는 곳', places: others, onPick: onPick),
                 const SizedBox(height: 18),
-                if (fixing == null)
-                  _PlaceGroup(title: '기지', places: bases, onPick: onPick)
-                else ...[
+                if (fixing == null) ...[
+                  if (startBase == null)
+                    _PlaceGroup(title: '기지', places: bases, onPick: onPick)
+                  else
+                    _PlaceGroup(
+                      title: '출발 기지',
+                      places: [startBase],
+                      onPick: onPick,
+                    ),
+                  if (otherBases.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    _PlaceGroup(
+                      title: '다른 기지',
+                      places: otherBases,
+                      muted: true,
+                      onPick: _loading
+                          ? null
+                          : (place) => _pickOtherBase(place, startBase),
+                    ),
+                  ],
+                ] else ...[
                   const Text(
                     '아직 이동 중이라면',
                     style: TextStyle(fontSize: 12, color: AppColors.textMuted),
@@ -328,17 +373,19 @@ class _PlacePickerState extends ConsumerState<_PlacePicker> {
   }
 }
 
-/// 장소 버튼 묶음. 회색 작은 제목 + 2열.
+/// 장소 버튼 묶음. 회색 작은 제목 + 2열. [muted]면 작은 회색 단추(다른 기지).
 class _PlaceGroup extends StatelessWidget {
   const _PlaceGroup({
     required this.title,
     required this.places,
     required this.onPick,
+    this.muted = false,
   });
 
   final String title;
   final List<Place> places;
   final ValueChanged<Place>? onPick;
+  final bool muted;
 
   @override
   Widget build(BuildContext context) {
@@ -354,9 +401,9 @@ class _PlaceGroup extends StatelessWidget {
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
-            mainAxisExtent: 52,
+            mainAxisExtent: muted ? 44 : 52,
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
           ),
@@ -366,13 +413,18 @@ class _PlaceGroup extends StatelessWidget {
             return OutlinedButton(
               onPressed: onPick == null ? null : () => onPick(place),
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.textPrimary,
-                side: const BorderSide(color: AppColors.border),
+                foregroundColor: muted
+                    ? AppColors.textSecondary
+                    : AppColors.textPrimary,
+                backgroundColor: muted ? AppColors.fill : null,
+                side: BorderSide(
+                  color: muted ? AppColors.borderSoft : AppColors.border,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
-                textStyle: const TextStyle(
-                  fontSize: 16,
+                textStyle: TextStyle(
+                  fontSize: muted ? 14 : 16,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -610,6 +662,7 @@ class _CancelShiftButtonState extends ConsumerState<_CancelShiftButton> {
 }
 
 /// 정차 없는 근무 복구 (ADR 0006). 기지 도착을 다시 보낸다.
+/// 기지가 2곳 이상이면 어느 기지에서 출발했는지 고르게 한다(ADR 0012).
 class _BaseStopRecovery extends ConsumerStatefulWidget {
   const _BaseStopRecovery({required this.shift});
 
@@ -621,23 +674,37 @@ class _BaseStopRecovery extends ConsumerStatefulWidget {
 
 class _BaseStopRecoveryState extends ConsumerState<_BaseStopRecovery> {
   final _stopId = const Uuid().v4();
+  List<Place>? _bases;
+  bool _sending = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _send();
+    _load();
   }
 
-  Future<void> _send() async {
+  Future<void> _load() async {
     try {
-      final base = await ref.read(basePlaceProvider.future);
-      if (base == null) {
-        if (mounted) {
-          setState(() => _error = '기지가 등록되어 있지 않습니다. 관리자에게 문의하세요.');
-        }
-        return;
+      final bases = await ref.read(basesProvider.future);
+      if (!mounted) return;
+      setState(() => _bases = bases);
+      if (bases.isEmpty) {
+        setState(() => _error = '기지가 등록되어 있지 않습니다. 관리자에게 문의하세요.');
+      } else if (bases.length == 1) {
+        await _send(bases.single);
       }
+    } on ApiError {
+      if (mounted) setState(() => _error = '기지 목록을 불러오지 못했습니다.');
+    }
+  }
+
+  Future<void> _send(Place base) async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
       await ref
           .read(shiftRepositoryProvider)
           .arriveAtBase(id: _stopId, shift: widget.shift, base: base);
@@ -645,25 +712,45 @@ class _BaseStopRecoveryState extends ConsumerState<_BaseStopRecovery> {
       ref.invalidate(shiftProgressProvider);
     } on ApiError {
       if (mounted) setState(() => _error = '기지 도착을 기록하지 못했습니다.');
+    } finally {
+      if (mounted) setState(() => _sending = false);
     }
   }
 
   void _retry() {
     setState(() => _error = null);
-    _send();
+    final bases = _bases;
+    if (bases == null || bases.isEmpty) {
+      _load();
+    } else if (bases.length == 1) {
+      _send(bases.single);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final bases = _bases;
     final error = _error;
-    if (error == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(error, style: const TextStyle(color: AppColors.error)),
-        TextButton(onPressed: _retry, child: const Text('다시 시도')),
+        if (bases != null && bases.length > 1)
+          BasePicker(
+            bases: bases,
+            selectedId: null,
+            onSelect: _sending ? null : _send,
+          )
+        else if (error == null)
+          const Center(child: CircularProgressIndicator()),
+        if (error != null) ...[
+          const SizedBox(height: 8),
+          Text(error, style: const TextStyle(color: AppColors.error)),
+          if (bases == null || bases.length <= 1)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(onPressed: _retry, child: const Text('다시 시도')),
+            ),
+        ],
       ],
     );
   }

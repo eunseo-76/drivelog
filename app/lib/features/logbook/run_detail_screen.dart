@@ -2,6 +2,7 @@ import 'package:drivelog/core/format.dart';
 import 'package:drivelog/core/theme/app_colors.dart';
 import 'package:drivelog/core/widgets/customer_chip.dart';
 import 'package:drivelog/core/widgets/kind_tag.dart';
+import 'package:drivelog/core/widgets/warning_tag.dart';
 import 'package:drivelog/features/cargo/cargo_models.dart';
 import 'package:drivelog/features/cargo/loaded_cargo_tile.dart';
 import 'package:drivelog/features/logbook/logbook_repository.dart';
@@ -303,12 +304,22 @@ class _StopRow extends ConsumerWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        isBase ? place?.name ?? '' : place?.label ?? '장소 미정',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      child: Wrap(
+                        spacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            isBase
+                                ? place?.name ?? ''
+                                : place?.label ?? '장소 미정',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (stop.baseMismatch)
+                            const WarningTag(label: '기지 다름'),
+                        ],
                       ),
                     ),
                     Text(
