@@ -14,6 +14,8 @@ import 'package:drivelog/features/cargo/pickup_screen.dart';
 import 'package:drivelog/features/logbook/my_records_screen.dart';
 import 'package:drivelog/features/logbook/run_detail_screen.dart';
 import 'package:drivelog/features/logbook/shift_runs_screen.dart';
+import 'package:drivelog/features/manage/customer_form_screen.dart';
+import 'package:drivelog/features/manage/customer_settings_screen.dart';
 import 'package:drivelog/features/manage/manage_settings_screen.dart';
 import 'package:drivelog/features/manage/owner_runs_screen.dart';
 import 'package:drivelog/features/manage/status_screen.dart';
@@ -164,6 +166,21 @@ final routerProvider = Provider<GoRouter>((ref) {
           shiftId: state.pathParameters['shiftId']!,
           runId: state.pathParameters['runId']!,
         ),
+      ),
+      GoRoute(
+        path: '/manage/customers',
+        builder: (context, state) => const CustomerSettingsScreen(),
+        routes: [
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const CustomerFormScreen(),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (context, state) =>
+                CustomerFormScreen(customerId: state.pathParameters['id']),
+          ),
+        ],
       ),
       GoRoute(
         path: '/manage/vehicles',

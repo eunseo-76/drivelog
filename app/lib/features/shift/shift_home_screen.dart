@@ -1028,7 +1028,8 @@ class _RecordedHere extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cargos = ref.watch(shiftCargosProvider).value ?? const <Cargo>[];
-    final customers = ref.watch(customersProvider).value ?? const <Customer>[];
+    final customers =
+        ref.watch(allCustomersProvider).value ?? const <Customer>[];
     final itemTypes = ref.watch(itemTypesProvider).value ?? const <ItemType>[];
     final processes = ref.watch(processesProvider).value ?? const <Process>[];
     final records = [

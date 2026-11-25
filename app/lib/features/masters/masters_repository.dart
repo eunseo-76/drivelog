@@ -45,6 +45,10 @@ class MastersRepository {
   Future<Vehicle> saveVehicle(String? id, Map<String, dynamic> data) =>
       _save('vehicles/', id, data, Vehicle.fromJson);
 
+  /// 고객사 추가·수정. [id]가 없으면 추가.
+  Future<Customer> saveCustomer(String? id, Map<String, dynamic> data) =>
+      _save('customers/', id, data, Customer.fromJson);
+
   /// 사용 중인 차량. 근무 시작에서 고른다.
   Future<List<Vehicle>> fetchVehicles() async {
     final vehicles = await fetchAllVehicles();
@@ -62,10 +66,9 @@ class MastersRepository {
   }
 
   /// 사용 중인 고객사
-  Future<List<Customer>> fetchCustomers() async {
-    final customers = await _fetchList('customers/', Customer.fromJson);
-    return customers.where((customer) => customer.active).toList();
-  }
+  /// 사용 중지된 고객사까지 전부. 지난 기록의 칩, 설정 목록에서.
+  Future<List<Customer>> fetchAllCustomers() =>
+      _fetchList('customers/', Customer.fromJson);
 
   /// 사용 중인 품목 (sort_order 순)
   Future<List<ItemType>> fetchItemTypes() async {
@@ -115,8 +118,15 @@ final placesProvider = FutureProvider<List<Place>>((ref) {
   return ref.watch(mastersRepositoryProvider).fetchPlaces();
 });
 
-final customersProvider = FutureProvider<List<Customer>>((ref) {
-  return ref.watch(mastersRepositoryProvider).fetchCustomers();
+/// 사용 중지된 고객사까지 전부. 지난 기록의 칩은 이걸로 찾는다(끈 고객사도 보이게).
+final allCustomersProvider = FutureProvider<List<Customer>>((ref) {
+  return ref.watch(mastersRepositoryProvider).fetchAllCustomers();
+});
+
+/// 사용 중인 고객사. 인수처럼 새로 고르는 곳에서.
+final customersProvider = FutureProvider<List<Customer>>((ref) async {
+  final customers = await ref.watch(allCustomersProvider.future);
+  return customers.where((customer) => customer.active).toList();
 });
 
 final itemTypesProvider = FutureProvider<List<ItemType>>((ref) {
