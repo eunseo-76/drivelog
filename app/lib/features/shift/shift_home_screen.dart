@@ -937,10 +937,11 @@ class _DropOffActionsState extends ConsumerState<_DropOffActions> {
 
   Future<void> _openPartial(int remaining) async {
     final cargo = widget.cargo;
-    final itemType = (ref.read(itemTypesProvider).value ?? const <ItemType>[])
-        .where((i) => i.id == cargo.itemTypeId)
-        .firstOrNull;
-    final process = (ref.read(processesProvider).value ?? const <Process>[])
+    final itemType =
+        (ref.read(allItemTypesProvider).value ?? const <ItemType>[])
+            .where((i) => i.id == cargo.itemTypeId)
+            .firstOrNull;
+    final process = (ref.read(allProcessesProvider).value ?? const <Process>[])
         .where((p) => p.id == cargo.processId)
         .firstOrNull;
     final amount = await showModalBottomSheet<int>(
@@ -1030,8 +1031,10 @@ class _RecordedHere extends ConsumerWidget {
     final cargos = ref.watch(shiftCargosProvider).value ?? const <Cargo>[];
     final customers =
         ref.watch(allCustomersProvider).value ?? const <Customer>[];
-    final itemTypes = ref.watch(itemTypesProvider).value ?? const <ItemType>[];
-    final processes = ref.watch(processesProvider).value ?? const <Process>[];
+    final itemTypes =
+        ref.watch(allItemTypesProvider).value ?? const <ItemType>[];
+    final processes =
+        ref.watch(allProcessesProvider).value ?? const <Process>[];
     final records = [
       for (final cargo in cargos)
         for (final event in cargo.events)

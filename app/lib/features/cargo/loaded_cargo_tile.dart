@@ -24,8 +24,10 @@ class LoadedCargoTile extends ConsumerWidget {
     final customers =
         ref.watch(allCustomersProvider).value ?? const <Customer>[];
     final places = ref.watch(placesProvider).value ?? const <Place>[];
-    final itemTypes = ref.watch(itemTypesProvider).value ?? const <ItemType>[];
-    final processes = ref.watch(processesProvider).value ?? const <Process>[];
+    final itemTypes =
+        ref.watch(allItemTypesProvider).value ?? const <ItemType>[];
+    final processes =
+        ref.watch(allProcessesProvider).value ?? const <Process>[];
 
     String placeLabel(String? id) =>
         places.where((p) => p.id == id).firstOrNull?.label ?? '';

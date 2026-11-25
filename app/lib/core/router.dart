@@ -16,8 +16,11 @@ import 'package:drivelog/features/logbook/run_detail_screen.dart';
 import 'package:drivelog/features/logbook/shift_runs_screen.dart';
 import 'package:drivelog/features/manage/customer_form_screen.dart';
 import 'package:drivelog/features/manage/customer_settings_screen.dart';
+import 'package:drivelog/features/manage/item_form_screen.dart';
+import 'package:drivelog/features/manage/item_settings_screen.dart';
 import 'package:drivelog/features/manage/manage_settings_screen.dart';
 import 'package:drivelog/features/manage/owner_runs_screen.dart';
+import 'package:drivelog/features/manage/process_form_screen.dart';
 import 'package:drivelog/features/manage/status_screen.dart';
 import 'package:drivelog/features/manage/vehicle_form_screen.dart';
 import 'package:drivelog/features/manage/vehicle_settings_screen.dart';
@@ -181,6 +184,30 @@ final routerProvider = Provider<GoRouter>((ref) {
                 CustomerFormScreen(customerId: state.pathParameters['id']),
           ),
         ],
+      ),
+      GoRoute(
+        path: '/manage/items',
+        builder: (context, state) => const ItemSettingsScreen(),
+        routes: [
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const ItemFormScreen(),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (context, state) =>
+                ItemFormScreen(itemTypeId: state.pathParameters['id']),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/manage/processes/new',
+        builder: (context, state) => const ProcessFormScreen(),
+      ),
+      GoRoute(
+        path: '/manage/processes/:id',
+        builder: (context, state) =>
+            ProcessFormScreen(processId: state.pathParameters['id']),
       ),
       GoRoute(
         path: '/manage/vehicles',

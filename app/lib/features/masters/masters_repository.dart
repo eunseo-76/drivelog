@@ -49,6 +49,14 @@ class MastersRepository {
   Future<Customer> saveCustomer(String? id, Map<String, dynamic> data) =>
       _save('customers/', id, data, Customer.fromJson);
 
+  /// 품목 추가·수정. [id]가 없으면 추가(맨 뒤).
+  Future<ItemType> saveItemType(String? id, Map<String, dynamic> data) =>
+      _save('item-types/', id, data, ItemType.fromJson);
+
+  /// 공정 추가·수정. [id]가 없으면 추가(맨 뒤).
+  Future<Process> saveProcess(String? id, Map<String, dynamic> data) =>
+      _save('processes/', id, data, Process.fromJson);
+
   /// 사용 중인 차량. 근무 시작에서 고른다.
   Future<List<Vehicle>> fetchVehicles() async {
     final vehicles = await fetchAllVehicles();
@@ -70,17 +78,13 @@ class MastersRepository {
   Future<List<Customer>> fetchAllCustomers() =>
       _fetchList('customers/', Customer.fromJson);
 
-  /// 사용 중인 품목 (sort_order 순)
-  Future<List<ItemType>> fetchItemTypes() async {
-    final itemTypes = await _fetchList('item-types/', ItemType.fromJson);
-    return itemTypes.where((itemType) => itemType.active).toList();
-  }
+  /// 사용 중지된 것까지 품목 전부 (sort_order 순)
+  Future<List<ItemType>> fetchAllItemTypes() =>
+      _fetchList('item-types/', ItemType.fromJson);
 
-  /// 사용 중인 공정 (sort_order 순)
-  Future<List<Process>> fetchProcesses() async {
-    final processes = await _fetchList('processes/', Process.fromJson);
-    return processes.where((process) => process.active).toList();
-  }
+  /// 사용 중지된 것까지 공정 전부 (sort_order 순)
+  Future<List<Process>> fetchAllProcesses() =>
+      _fetchList('processes/', Process.fromJson);
 
   /// 설정값 key → value
   Future<Map<String, String>> fetchSettings() async {
@@ -129,12 +133,26 @@ final customersProvider = FutureProvider<List<Customer>>((ref) async {
   return customers.where((customer) => customer.active).toList();
 });
 
-final itemTypesProvider = FutureProvider<List<ItemType>>((ref) {
-  return ref.watch(mastersRepositoryProvider).fetchItemTypes();
+/// 사용 중지된 것까지 품목 전부. 지난 기록의 이름은 이걸로 찾는다.
+final allItemTypesProvider = FutureProvider<List<ItemType>>((ref) {
+  return ref.watch(mastersRepositoryProvider).fetchAllItemTypes();
 });
 
-final processesProvider = FutureProvider<List<Process>>((ref) {
-  return ref.watch(mastersRepositoryProvider).fetchProcesses();
+/// 사용 중인 품목. 인수에서 고른다.
+final itemTypesProvider = FutureProvider<List<ItemType>>((ref) async {
+  final itemTypes = await ref.watch(allItemTypesProvider.future);
+  return itemTypes.where((itemType) => itemType.active).toList();
+});
+
+/// 사용 중지된 것까지 공정 전부. 지난 기록의 이름은 이걸로 찾는다.
+final allProcessesProvider = FutureProvider<List<Process>>((ref) {
+  return ref.watch(mastersRepositoryProvider).fetchAllProcesses();
+});
+
+/// 사용 중인 공정. 인수에서 고른다.
+final processesProvider = FutureProvider<List<Process>>((ref) async {
+  final processes = await ref.watch(allProcessesProvider.future);
+  return processes.where((process) => process.active).toList();
 });
 
 /// 거래처 중 is_base인 첫 곳. 없으면 관리자 설정 문제.
