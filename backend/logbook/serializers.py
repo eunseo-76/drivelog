@@ -101,7 +101,9 @@ class OwnStopField(serializers.PrimaryKeyRelatedField):
 
 
 class StopSerializer(serializers.ModelSerializer):
-    """정차. 응답용."""
+    """정차. 응답용. base_mismatch는 근무 운행 기록(logbook)에서만 계산하고, 나머지는 False."""
+
+    base_mismatch = serializers.SerializerMethodField()
 
     class Meta:
         model = Stop
@@ -115,7 +117,11 @@ class StopSerializer(serializers.ModelSerializer):
             "departed_at",
             "depart_source",
             "version",
+            "base_mismatch",
         ]
+
+    def get_base_mismatch(self, stop):
+        return getattr(stop, "base_mismatch", False)
 
 
 class RunSerializer(serializers.ModelSerializer):

@@ -3,7 +3,20 @@
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from django.db.models import Count, Exists, OuterRef, Prefetch, QuerySet, Subquery, Sum
+from django.db.models import (
+    BooleanField,
+    Case,
+    Count,
+    Exists,
+    OuterRef,
+    Prefetch,
+    Q,
+    QuerySet,
+    Subquery,
+    Sum,
+    Value,
+    When,
+)
 from django.db.models.functions import Coalesce
 
 from logbook.models import Cargo, CargoEvent, CargoEventKind, Run, Shift, Stop
@@ -48,8 +61,28 @@ def find_shift_logbook(shift):
     return ShiftLogbook(
         shift=shift,
         runs=Run.objects.filter(shift=shift).order_by("started_at"),
-        stops=Stop.objects.filter(shift=shift).order_by("arrived_at"),
+        stops=with_base_mismatch(Stop.objects.filter(shift=shift)).order_by("arrived_at"),
         cargos=with_events(find_shift_cargos(shift)),
+    )
+
+
+def with_base_mismatch(stops):
+    """정차마다 base_mismatch: 출발 기지(그 근무의 첫 기지 정차)와 다른 기지에 도착했는지.
+
+    출발 기지 = 마감 기지는 운영 규칙이라 서버가 막지 않고 표시만 한다(ADR 0012).
+    기지가 아닌 정차는 늘 False.
+    """
+    start_base = (
+        Stop.objects.filter(shift=OuterRef("shift"), place__is_base=True)
+        .order_by("arrived_at")
+        .values("place")[:1]
+    )
+    return stops.annotate(
+        base_mismatch=Case(
+            When(Q(place__is_base=True) & ~Q(place=Subquery(start_base)), then=Value(True)),
+            default=Value(False),
+            output_field=BooleanField(),
+        )
     )
 
 
