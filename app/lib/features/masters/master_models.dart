@@ -6,6 +6,7 @@ class Vehicle {
     required this.name,
     required this.active,
     required this.inUse,
+    this.plateNo = '',
     this.lastEndKm,
   });
 
@@ -13,6 +14,9 @@ class Vehicle {
   final String modelName;
   final String name;
   final bool active;
+
+  /// 차량 번호. 예: 경기 80바 1234
+  final String plateNo;
 
   final bool inUse;
 
@@ -25,6 +29,7 @@ class Vehicle {
       name: json['name'] as String,
       active: json['active'] as bool,
       inUse: json['in_use'] as bool,
+      plateNo: json['plate_no'] as String? ?? '',
       lastEndKm: json['last_end_km'] as int?,
     );
   }

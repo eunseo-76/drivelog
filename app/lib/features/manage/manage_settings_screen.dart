@@ -22,7 +22,10 @@ class ManageSettingsScreen extends ConsumerWidget {
             const SettingsTile(label: '거래처'),
             const SettingsTile(label: '품목 · 단위'),
             const SettingsTile(label: '고객사'),
-            const SettingsTile(label: '차량'),
+            SettingsTile(
+              label: '차량',
+              onTap: () => context.push('/manage/vehicles'),
+            ),
             const SettingsSection(title: '관리자'),
             const SettingsTile(label: '수정 이력'),
           ],

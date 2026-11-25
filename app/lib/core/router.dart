@@ -17,6 +17,8 @@ import 'package:drivelog/features/logbook/shift_runs_screen.dart';
 import 'package:drivelog/features/manage/manage_settings_screen.dart';
 import 'package:drivelog/features/manage/owner_runs_screen.dart';
 import 'package:drivelog/features/manage/status_screen.dart';
+import 'package:drivelog/features/manage/vehicle_form_screen.dart';
+import 'package:drivelog/features/manage/vehicle_settings_screen.dart';
 import 'package:drivelog/features/settings/password_change_screen.dart';
 import 'package:drivelog/features/settings/pin_change_screen.dart';
 import 'package:drivelog/features/settings/settings_screen.dart';
@@ -162,6 +164,21 @@ final routerProvider = Provider<GoRouter>((ref) {
           shiftId: state.pathParameters['shiftId']!,
           runId: state.pathParameters['runId']!,
         ),
+      ),
+      GoRoute(
+        path: '/manage/vehicles',
+        builder: (context, state) => const VehicleSettingsScreen(),
+        routes: [
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const VehicleFormScreen(),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (context, state) =>
+                VehicleFormScreen(vehicleId: state.pathParameters['id']),
+          ),
+        ],
       ),
       GoRoute(
         path: '/manage/logbook',

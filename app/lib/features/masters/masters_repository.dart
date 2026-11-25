@@ -24,6 +24,27 @@ class MastersRepository {
     }
   }
 
+  /// 기준 정보 한 줄을 추가(id 없음, POST)하거나 고칠 칸만 수정(PATCH)한다.
+  Future<T> _save<T>(
+    String path,
+    String? id,
+    Map<String, dynamic> data,
+    T Function(Map<String, dynamic>) fromJson,
+  ) async {
+    try {
+      final response = id == null
+          ? await _dio.post(path, data: data)
+          : await _dio.patch('$path$id/', data: data);
+      return fromJson(response.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
+
+  /// 차량 추가·수정. [id]가 없으면 추가.
+  Future<Vehicle> saveVehicle(String? id, Map<String, dynamic> data) =>
+      _save('vehicles/', id, data, Vehicle.fromJson);
+
   /// 사용 중인 차량. 근무 시작에서 고른다.
   Future<List<Vehicle>> fetchVehicles() async {
     final vehicles = await fetchAllVehicles();
