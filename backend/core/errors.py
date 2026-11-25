@@ -39,3 +39,6 @@ class ErrorCode(StrEnum):
     INVALID_PERIOD = "invalid_period"
     WRONG_PASSWORD = "wrong_password"
     WEAK_PASSWORD = "weak_password"
+    VEHICLE_IN_USE = "vehicle_in_use"
+    ONE_DEFAULT_CUSTOMER = "one_default_customer"
+    DUPLICATE_CUSTOMER = "duplicate_customer"
