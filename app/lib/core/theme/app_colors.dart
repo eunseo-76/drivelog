@@ -42,6 +42,9 @@ abstract final class AppColors {
 
   static const error = Color(0xffd32f2f);
 
+  /// 주의 꼬리표 (바탕, 글자). 예: 기지 다름
+  static const warning = (bg: Color(0xfffdf0e1), text: Color(0xff8a4b00));
+
   /// 기록 종류 꼬리표 (바탕, 글자): 인수, 인계
   static const pickupTag = (bg: Color(0xffe6f1fb), text: Color(0xff0c447c));
   static const dropoffTag = (bg: Color(0xff444444), text: Color(0xffffffff));

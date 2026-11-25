@@ -163,8 +163,8 @@ final processesProvider = FutureProvider<List<Process>>((ref) async {
   return processes.where((process) => process.active).toList();
 });
 
-/// 거래처 중 is_base인 첫 곳. 없으면 관리자 설정 문제.
-final basePlaceProvider = FutureProvider<Place?>((ref) async {
+/// 사용 중인 기지. 비어 있으면 관리자 설정 문제. 2곳 이상이면 근무 시작 때 고른다(ADR 0012).
+final basesProvider = FutureProvider<List<Place>>((ref) async {
   final places = await ref.watch(placesProvider.future);
-  return places.where((place) => place.isBase).firstOrNull;
+  return places.where((place) => place.isBase).toList();
 });

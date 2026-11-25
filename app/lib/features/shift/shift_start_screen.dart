@@ -9,6 +9,7 @@ import 'package:drivelog/core/widgets/submit_button.dart';
 import 'package:drivelog/features/auth/accounts_provider.dart';
 import 'package:drivelog/features/masters/master_models.dart';
 import 'package:drivelog/features/masters/masters_repository.dart';
+import 'package:drivelog/features/shift/base_picker.dart';
 import 'package:drivelog/features/shift/shift_models.dart';
 import 'package:drivelog/features/shift/shift_repository.dart';
 import 'package:flutter/material.dart';
@@ -18,7 +19,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
-/// 근무 시작. 오늘 탈 차, 출발 계기판 km 넣는다.
+/// 근무 시작. 오늘 탈 차, (기지가 2곳 이상이면) 출발 기지, 출발 계기판 km 넣는다.
 class ShiftStartScreen extends ConsumerStatefulWidget {
   const ShiftStartScreen({super.key});
 
@@ -30,6 +31,9 @@ class ShiftStartScreen extends ConsumerStatefulWidget {
 class _ShiftStartScreenState extends ConsumerState<ShiftStartScreen> {
   final _kmController = TextEditingController();
   Vehicle? _selected;
+
+  /// 고른 출발 기지. 기지가 1곳이면 쓰지 않는다(자동).
+  Place? _base;
 
   final _shiftId = const Uuid().v4();
   final _stopId = const Uuid().v4();
@@ -71,8 +75,9 @@ class _ShiftStartScreenState extends ConsumerState<ShiftStartScreen> {
       _error = null;
     });
     try {
-      final base = await ref.read(basePlaceProvider.future);
+      final bases = await ref.read(basesProvider.future);
       if (!mounted) return;
+      final base = bases.length == 1 ? bases.single : _base;
       if (base == null) {
         setState(() => _error = '기지가 등록되어 있지 않습니다. 관리자에게 문의하세요.');
         return;
@@ -117,6 +122,8 @@ class _ShiftStartScreenState extends ConsumerState<ShiftStartScreen> {
   @override
   Widget build(BuildContext context) {
     final vehicles = ref.watch(vehiclesProvider);
+    final bases = ref.watch(basesProvider).value ?? const <Place>[];
+    final choosingBase = bases.length > 1;
     final name = ref.watch(currentAccountProvider)?.user.name ?? '';
     return Scaffold(
       body: SafeArea(
@@ -151,6 +158,14 @@ class _ShiftStartScreenState extends ConsumerState<ShiftStartScreen> {
                         AsyncError() => const Text('차량 목록을 불러오지 못했습니다.'),
                         _ => const Center(child: CircularProgressIndicator()),
                       },
+                      if (choosingBase) ...[
+                        const SizedBox(height: 20),
+                        BasePicker(
+                          bases: bases,
+                          selectedId: _base?.id,
+                          onSelect: (base) => setState(() => _base = base),
+                        ),
+                      ],
                       const SizedBox(height: 20),
                       LabeledField(
                         label: '출발 계기판 km',
@@ -168,7 +183,12 @@ class _ShiftStartScreenState extends ConsumerState<ShiftStartScreen> {
               const SizedBox(height: 16),
               SubmitButton(
                 label: _loading ? '시작하는 중…' : '근무 시작',
-                onPressed: _selected == null || _loading ? null : _submit,
+                onPressed:
+                    _selected == null ||
+                        (choosingBase && _base == null) ||
+                        _loading
+                    ? null
+                    : _submit,
                 error: _error,
               ),
             ],
